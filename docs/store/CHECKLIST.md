@@ -47,7 +47,7 @@ Only on the [GitHub release](https://github.com/vectorviolet/highrise/releases/l
 
 ## Browser embed
 
-- Size: 1280 x 720
+- Size: 960 x 540
 - Fullscreen button: on
 - Mobile friendly: off
 - Why: The game needs a keyboard and mouse, so mobile friendly is off.
