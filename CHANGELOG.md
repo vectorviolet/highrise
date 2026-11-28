@@ -9,7 +9,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Browser build: a notice warns that progress will be lost when the window closes when the page guesses it runs in a private window (from the storage quota; Firefox and Safari may not be detected) ([devlog](docs/devlog/2026-11-28-private-window-notice.md)).
+- Browser build: a notice warns that progress will be lost when the window closes if the page guesses it runs in a private window. The guess is best effort: it looks at the storage quota, which current Chrome reports the same in private and normal windows, so the notice mostly won't show there yet ([devlog](docs/devlog/2026-11-28-private-window-notice.md)).
 
 ## [1.1.0] – 2026-11-19
 

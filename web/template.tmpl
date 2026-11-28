@@ -441,12 +441,20 @@ frameborder="1"
 
     <script type="application/javascript">
 
-    // Private-window guess for the game (util/web.py is_private_window): browsers have no
-    // "is private" flag, but Chrome's incognito storage quota is far smaller than a normal
-    // profile's. A browser that answers otherwise gets no notice (a wrong "false" is harmless).
+    // Private-window guess for the game (util/web.py is_private_window), as the string "1" or "0"
+    // on window.highriseIncognito. Browsers have no "is private" flag. Old Chrome's incognito had a
+    // storage quota far below a normal profile's, so a small quota counts as private; current
+    // Chrome reports the same quota in both (measured, docs/devlog/2026-11-28-private-window-notice.md),
+    // so this is best effort and a miss just shows no notice. Always answers: after 3 s "0" if
+    // estimate() never settles.
     (function () {
         const PRIVATE_QUOTA_BYTES = 120 * 1024 * 1024;
-        const answer = (isPrivate) => { window.highriseIncognito = isPrivate; };
+        const answer = (isPrivate) => {
+            if (window.highriseIncognito === undefined) {
+                window.highriseIncognito = isPrivate ? "1" : "0";
+            }
+        };
+        setTimeout(() => answer(false), 3000);
         if (navigator.storage && navigator.storage.estimate) {
             navigator.storage.estimate().then(
                 (estimate) => answer(typeof estimate.quota === "number" && estimate.quota < PRIVATE_QUOTA_BYTES),

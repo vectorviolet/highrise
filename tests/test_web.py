@@ -478,7 +478,7 @@ def test_blocked_storage_shows_the_notice_even_though_saving_seems_to_work(
 def test_private_window_notice_shows_once_the_page_has_answered(browser):
     game = boot()
     assert browser.notice.textContent == ""  # the browser hasn't answered yet
-    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "1")
     game.update()
     assert "private window" in browser.notice.textContent
     assert "Progress will be lost" in browser.notice.textContent
@@ -487,16 +487,16 @@ def test_private_window_notice_shows_once_the_page_has_answered(browser):
 def test_private_window_notice_shows_at_boot_when_the_answer_is_already_there(
     browser,
 ):
-    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "1")
     boot()
     assert "private window" in browser.notice.textContent
 
 
 def test_a_normal_window_shows_no_notice_and_the_answer_is_read_once(browser):
     game = boot()
-    setattr(browser, web.PRIVATE_WINDOW_FLAG, False)
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "0")
     game.update()
-    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)  # a later change is ignored
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "1")  # a later change is ignored
     game.update()
     assert browser.notice.textContent == ""
 
@@ -504,7 +504,7 @@ def test_a_normal_window_shows_no_notice_and_the_answer_is_read_once(browser):
 def test_private_window_notice_survives_a_save_and_yields_to_blocked_storage(
     browser, monkeypatch
 ):
-    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "1")
     game = boot()
     game.save_game()  # a good write must not clear the private-window warning
     assert "private window" in browser.notice.textContent
@@ -518,12 +518,24 @@ def test_private_window_notice_survives_a_save_and_yields_to_blocked_storage(
     assert "private window" not in text
 
 
-def test_is_private_window_is_none_until_answered_and_ignores_non_booleans(browser):
+def test_is_private_window_is_none_until_answered_and_ignores_other_values(browser):
     assert web.is_private_window() is None
     setattr(browser, web.PRIVATE_WINDOW_FLAG, "yes")
     assert web.is_private_window() is None
-    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "1")
     assert web.is_private_window() is True
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)  # not the string the page writes
+    assert web.is_private_window() is None
+
+
+def test_is_private_window_survives_a_page_that_throws(browser, monkeypatch):
+    class Hostile:
+        @property
+        def highriseIncognito(self):  # noqa: N802
+            raise RuntimeError("JsException")
+
+    monkeypatch.setattr(platform, "window", Hostile())
+    assert web.is_private_window() is None
 
 
 def test_template_sets_the_flag_the_game_reads():
@@ -531,6 +543,9 @@ def test_template_sets_the_flag_the_game_reads():
         encoding="utf-8"
     )
     assert f"window.{web.PRIVATE_WINDOW_FLAG} =" in template
+    assert (
+        "setTimeout(() => answer(false)" in template
+    )  # always answers, even if estimate() hangs
 
 
 def test_a_new_game_does_not_read_the_stored_settings_again(browser, monkeypatch):
