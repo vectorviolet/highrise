@@ -97,6 +97,7 @@ credits:
 storage:
   invalid_save: "Saved progress could not be loaded and has been kept. Choose New Game to replace it."
   unavailable: "Browser storage is unavailable. Progress will be lost when you reload or close this tab."
+  private_window: "This looks like a private window. Progress will be lost when you close it."
 
 thanks:
   title: "THANKS FOR PLAYING!"

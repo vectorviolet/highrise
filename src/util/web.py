@@ -57,6 +57,19 @@ def storage_available() -> bool:
     return True
 
 
+# The page script (web/template.tmpl) sets this on `window`: true in a private window, false
+# otherwise, unset until the browser has answered. tests/test_web.py checks the template uses it.
+PRIVATE_WINDOW_FLAG = "highriseIncognito"
+
+
+def is_private_window() -> bool | None:
+    """True when the page guessed it runs in a private (incognito) window, False when it guessed
+    it doesn't, None while the browser hasn't answered yet. The browser has no "is private" flag,
+    so the page guesses from the storage quota; a wrong guess only changes whether a notice shows."""
+    value = getattr(_window(), PRIVATE_WINDOW_FLAG, None)
+    return value if isinstance(value, bool) else None
+
+
 def show_notice(message: str) -> None:
     """Shows `message` in the page's notice box (web/template.tmpl); an empty one hides it."""
     _window().document.getElementById("storage-notice").textContent = message

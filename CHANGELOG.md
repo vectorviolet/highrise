@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Browser build: a notice warns that progress will be lost when the window closes when the page guesses it runs in a private window (from the storage quota; Firefox and Safari may not be detected) ([devlog](docs/devlog/2026-11-28-private-window-notice.md)).
+
 ## [1.1.0] – 2026-11-19
 
 Highrise in the browser: an itch.io web build with saves in the browser, a Windows installer,

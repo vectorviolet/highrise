@@ -7,6 +7,7 @@ import platform
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 from unittest.mock import Mock
 
 import pygame
@@ -15,6 +16,7 @@ import pytest
 from app.game import WEB_FPS, Game
 from app.web_persistence import AUTOSAVE_DELAY_MS, AUTOSAVE_INTERVAL_MS
 from pygamine import Application
+from util import web
 
 
 def boot():
@@ -471,6 +473,64 @@ def test_blocked_storage_shows_the_notice_even_though_saving_seems_to_work(
     game.save_game()  # SaveStore keeps it in memory: the read-back matches
     assert game.web_save.load()["money"] == game.player.money
     assert "Progress will be lost" in browser.notice.textContent
+
+
+def test_private_window_notice_shows_once_the_page_has_answered(browser):
+    game = boot()
+    assert browser.notice.textContent == ""  # the browser hasn't answered yet
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    game.update()
+    assert "private window" in browser.notice.textContent
+    assert "Progress will be lost" in browser.notice.textContent
+
+
+def test_private_window_notice_shows_at_boot_when_the_answer_is_already_there(
+    browser,
+):
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    boot()
+    assert "private window" in browser.notice.textContent
+
+
+def test_a_normal_window_shows_no_notice_and_the_answer_is_read_once(browser):
+    game = boot()
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, False)
+    game.update()
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)  # a later change is ignored
+    game.update()
+    assert browser.notice.textContent == ""
+
+
+def test_private_window_notice_survives_a_save_and_yields_to_blocked_storage(
+    browser, monkeypatch
+):
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    game = boot()
+    game.save_game()  # a good write must not clear the private-window warning
+    assert "private window" in browser.notice.textContent
+    monkeypatch.setattr(
+        browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
+    )
+    game.player.money += 5
+    game.save_game()
+    text = browser.notice.textContent
+    assert "Browser storage is unavailable" in text
+    assert "private window" not in text
+
+
+def test_is_private_window_is_none_until_answered_and_ignores_non_booleans(browser):
+    assert web.is_private_window() is None
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, "yes")
+    assert web.is_private_window() is None
+    setattr(browser, web.PRIVATE_WINDOW_FLAG, True)
+    assert web.is_private_window() is True
+
+
+def test_template_sets_the_flag_the_game_reads():
+    template = (Path(__file__).parent.parent / "web" / "template.tmpl").read_text(
+        encoding="utf-8"
+    )
+    assert f"window.{web.PRIVATE_WINDOW_FLAG} =" in template
 
 
 def test_a_new_game_does_not_read_the_stored_settings_again(browser, monkeypatch):
