@@ -9,7 +9,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Browser build: a notice warns that progress will be lost when the window closes if the page guesses it runs in a private window. The guess is best effort: it looks at the storage quota, which current Chrome reports the same in private and normal windows, so the notice mostly won't show there yet ([devlog](docs/devlog/2026-11-28-private-window-notice.md)).
+- Browser build: the main menu tells players that progress is saved in the browser and private windows don't keep it. No private-window detection: current Chrome reports the same storage quota in both ([devlog](docs/devlog/2026-11-28-private-window-hint.md)).
 
 ## [1.1.0] – 2026-11-19
 

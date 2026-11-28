@@ -121,6 +121,13 @@ panels:
           settings_button:  { extends: menu_btn, size: [400, 60] }
           credits_button:   { extends: menu_btn, size: [400, 60] }
           exit_button:      { extends: menu_btn_red, size: [400, 60], on_click_sound: back }
+      web_hint:
+        extends: panel_text
+        parent: menu_panel
+        position: [CENTER, 392]
+        font_size: 20
+        color: [40, 55, 90]
+        text_key: menu.web_hint
       play_button_text:      { extends: menu_btn_text, parent: play_button,      text_key: menu.play }
       settings_button_text:  { extends: menu_btn_text, parent: settings_button,  text_key: menu.settings }
       credits_button_text:   { extends: menu_btn_text, parent: credits_button,   text_key: menu.credits }

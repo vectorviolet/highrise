@@ -1054,6 +1054,8 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         return [panel[n] for n in names if panel[n].active]
 
     def _apply_web_rows(self) -> None:
+        # The main menu's hint about private windows is for the browser only.
+        self.panel_manager["menu"]["web_hint"].active = web.is_web()
         if not web.is_web():
             return
         for name in ("continue_button", "continue_button_text"):

@@ -48,11 +48,6 @@ class WebPersistenceMixin(GamePersistenceMixin):
     web_storage_ok = (
         True  # False when the browser blocks localStorage (nothing survives a reload)
     )
-    web_private_window = (
-        False  # the page guessed a private window: saves go when it closes
-    )
-    _private_window_known = False  # the browser has answered the private-window guess
-    _write_refused = False  # the last save was refused by the browser
 
     def init_database(self) -> None:
         if not web.is_web():
@@ -85,30 +80,14 @@ class WebPersistenceMixin(GamePersistenceMixin):
         self.load_buildings()
         self.load_tasks()
         self._last_saved = self._snapshot()
-        self._take_private_window_answer()
         self._show_storage_notice()
 
-    def _take_private_window_answer(self) -> bool:
-        """Takes the page's private-window guess once the browser has answered (it is asynchronous,
-        so it may arrive after the first notice). True when this call learned "private"."""
-        if self._private_window_known:
-            return False
-        private = web.is_private_window()
-        if private is None:
-            return False
-        self._private_window_known = True
-        self.web_private_window = private
-        return private
-
-    def _show_storage_notice(self) -> None:
+    def _show_storage_notice(self, unsaved: bool = False) -> None:
         """One notice for everything the player should know about storage: an unreadable save
-        that is kept, and progress that will not survive a reload or closing the window. Storage
-        that is blocked or refuses a write says it all, so the private-window text is left out."""
+        that is kept, and progress that will not survive a reload (`unsaved`: a refused write)."""
         keys = ["storage.invalid_save"] if self.web_save_invalid else []
-        if self._write_refused or not self.web_storage_ok:
+        if unsaved or not self.web_storage_ok:
             keys.append("storage.unavailable")
-        elif self.web_private_window:
-            keys.append("storage.private_window")
         web.show_notice("\n".join(tr(key) for key in keys))
 
     def load_settings(self) -> GameSettings:
@@ -216,8 +195,7 @@ class WebPersistenceMixin(GamePersistenceMixin):
         self._autosave_due = None
         self._last_saved = data
         # SaveStore logs a refused write and returns normally: read it back to know.
-        self._write_refused = self.web_save.load() != data
-        self._show_storage_notice()
+        self._show_storage_notice(unsaved=self.web_save.load() != data)
 
     def _snapshot(self) -> dict:
         """What a save holds, from the live game."""
@@ -250,8 +228,6 @@ class WebPersistenceMixin(GamePersistenceMixin):
         """Called every frame. While the board is open, every AUTOSAVE_INTERVAL_MS also saves what
         changed without a request (the payouts). Waits out a merge in progress instead of
         cutting it short."""
-        if self._take_private_window_answer():
-            self._show_storage_notice()
         now = pygame.time.get_ticks()
         if self._autosave_check_at is None:
             self._autosave_check_at = now + AUTOSAVE_INTERVAL_MS
@@ -277,7 +253,6 @@ class WebPersistenceMixin(GamePersistenceMixin):
             return
         self.web_save.delete()
         self._autosave_due = None
-        self._write_refused = False
         if self.web_save_invalid:
             self.web_save_invalid = False
             self._apply_web_rows()

@@ -57,23 +57,6 @@ def storage_available() -> bool:
     return True
 
 
-# The page script (web/template.tmpl) sets this on `window` as the string "1" (private) or "0",
-# unset until the browser has answered (it always answers within a few seconds). A plain string
-# survives pygbag's JS proxy; tests/test_web.py checks the template uses this name.
-PRIVATE_WINDOW_FLAG = "highriseIncognito"
-
-
-def is_private_window() -> bool | None:
-    """True when the page guessed it runs in a private (incognito) window, False when it guessed
-    it doesn't, None while the browser hasn't answered yet. The browser has no "is private" flag,
-    so the page guesses from the storage quota; a wrong guess only changes whether a notice shows."""
-    try:
-        value = getattr(_window(), PRIVATE_WINDOW_FLAG, None)
-    except Exception:  # JS errors surface as arbitrary exception types
-        return None
-    return {"1": True, "0": False}.get(value) if isinstance(value, str) else None
-
-
 def show_notice(message: str) -> None:
     """Shows `message` in the page's notice box (web/template.tmpl); an empty one hides it."""
     _window().document.getElementById("storage-notice").textContent = message

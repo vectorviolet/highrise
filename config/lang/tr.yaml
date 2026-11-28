@@ -18,6 +18,7 @@ menu:
   settings: "AYARLAR"
   credits: "YAPIMCILAR"
   exit: "ÇIKIŞ"
+  web_hint: "İlerleme bu tarayıcıya kaydedilir. Gizli pencereler bunu saklamaz."
 
 play:
   title: "OYNA"
@@ -92,7 +93,6 @@ credits:
 storage:
   invalid_save: "Kayıtlı ilerleme yüklenemedi ve korundu. Değiştirmek için Yeni Oyun'u seç."
   unavailable: "Tarayıcı depolaması kullanılamıyor. Sekmeyi yenilersen veya kapatırsan ilerleme kaybolacak."
-  private_window: "Bu bir gizli pencere gibi görünüyor. Pencereyi kapatırsan ilerleme kaybolacak."
 
 thanks:
   title: "OYNADIĞIN İÇİN TEŞEKKÜRLER!"
