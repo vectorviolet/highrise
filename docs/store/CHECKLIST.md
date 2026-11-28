@@ -18,7 +18,7 @@ run `uv run python scripts/gen_store.py`, then paste. The reasoning behind the v
 | Tags (max 10) | City Builder, Isometric, 2048, Casual, Relaxing, Idle, 2D, Singleplayer, Open Source |
 | Languages | English, Turkish |
 | Inputs | Keyboard, Mouse |
-| Pricing | $0 or donate, suggested donation $2.00 (the owner's choice, as set) |
+| Pricing | $0 or donate, suggested donation $2.00 (every VectorViolet game) |
 | Description | paste `docs/store/description.html` in HTML mode |
 | App store links | none |
 | Custom noun | leave blank (default "game") |
