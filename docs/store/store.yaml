@@ -1,0 +1,188 @@
+# The itch.io page's settings: the one source for every edit-page field.
+#
+# scripts/gen_store.py renders docs/store/description.html and docs/store/CHECKLIST.md from this
+# file and cross-checks it against what the repo knows (pyproject version, release.yml channels,
+# config/lang/, the listed files). scripts/check_store_drift.py compares the live page with it.
+# itch.io has no API for editing a page, so the owner pastes the generated text by hand.
+# The reasoning behind the values (why these tags, contrast notes) is in docs/store/README.md.
+
+title: Highrise
+slug: highrise
+itch_user: umutcanekinci
+url: https://umutcanekinci.itch.io/highrise
+repo: https://github.com/vectorviolet/highrise
+
+# The author link goes everywhere the author is named (owner, 2026-11-28).
+author:
+  name: Umutcan Ekinci
+  url: https://www.linkedin.com/in/umutcanekinci/
+
+# Short description. It does not repeat the title.
+tagline: An isometric city-builder where same-level buildings merge 2048-style.
+
+classification: Games
+kind: HTML # "Kind of project"; the browser build is the page's main upload
+release_status: Released # the version comes from pyproject.toml (checked against the latest tag)
+# Windows, macOS, Linux and Web are the platforms the release workflow builds (checked).
+platforms: [Windows, macOS, Linux, Web]
+genre: [Strategy, Puzzle]
+# Max 10. itch.io says not to repeat the genre or the platforms; don't tag the game's own name.
+# Prefer itch.io's own suggestions when it offers a near match.
+tags:
+  - City Builder
+  - Isometric
+  - "2048"
+  - Casual
+  - Relaxing
+  - Idle
+  - 2D
+  - Singleplayer
+  - Open Source
+# Language code (a file in config/lang/, checked) and the name shown on the page.
+languages:
+  en: English
+  tr: Turkish
+inputs: [Keyboard, Mouse]
+pricing: "$0 or donate, suggested donation $2.00 (the owner's choice, as set)"
+
+# Files on the page. `channel` is a butler channel of the release workflow (checked); itch.io
+# names the uploaded file `file`. `executable_for` are the "Executable for" boxes to tick.
+uploads:
+  - file: highrise-windows.zip
+    channel: windows
+    executable_for: [Windows]
+  - file: highrise-linux.zip
+    channel: linux
+    executable_for: [Linux]
+  - file: highrise-osx.zip
+    channel: osx
+    executable_for: [macOS]
+  - file: highrise-web.zip
+    channel: html5
+    kind: "This file will be played in the browser"
+    executable_for: []
+# Files that are only on the GitHub release (checked to appear in release.yml).
+github_release_files:
+  - file: highrise-windows-setup.exe
+    note: the Windows installer, linked from the install text
+
+browser_embed:
+  width: 1280
+  height: 720
+  fullscreen_button: true
+  mobile_friendly: false
+  note: The game needs a keyboard and mouse, so mobile friendly is off.
+
+ai_disclosure:
+  uses_ai: true
+  # Edit-page labels. The live page shows "Text & Dialog" as "Text".
+  kinds: [Graphics, Text & Dialog, Code]
+  kinds_note: >-
+    Graphics: the icon, cover, banner and key arts (made with OpenAI Codex). Text & Dialog: the
+    store text, README and the Turkish strings (drafted with Claude, reviewed by the owner).
+    Code: Claude Code as a coding assistant. Not Sounds: the sound effects are Kenney's CC0
+    packs and the music is by Sakura Girl.
+  statement: >-
+    Built with Claude Code as a coding assistant; game design, art direction, playtesting and
+    review by the developer. The game icon, the cover, the banner and the key arts were generated
+    with OpenAI Codex and post-processed. The in-game buildings, UI and sounds are Kenney's CC0
+    packs.
+
+app_store_links: none
+custom_noun: leave blank (default "game")
+trailer: none yet (the GIF only)
+
+# Pasted into "Download and install instructions".
+install_instructions: |
+  Play it here in the browser, or download the zip for your system, unzip it and run the game. No Python needed. On Windows you can also use the installer, highrise-windows-setup.exe, from the GitHub releases page: https://github.com/vectorviolet/highrise/releases/latest
+
+  Windows: run highrise.exe. The game isn't code-signed, so the first launch may show "Windows protected your PC": click More info, then Run anyway.
+  macOS: open Highrise.app. The app isn't signed, so macOS blocks the first launch: open System Settings > Privacy & Security, click Open Anyway next to Highrise, then Open.
+  Linux: run ./highrise/highrise from the unzipped folder.
+
+  Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder. Press CONTINUE to resume it.
+
+community:
+  comments: true
+  discussion_board: false
+  note: A small game gets its feedback in the comments; the owner decides.
+visibility: Draft until the page is ready (cover, banner, 4+ screenshots, tags, theme), then Public.
+
+# Repo-relative paths (checked to exist).
+media:
+  cover: docs/store/cover-itchio.png # 630x500
+  banner: docs/design/banner.png # 1920x600, shown about 960 px wide
+  banner_preview: docs/store/banner-itchio.png # 960x300
+  icon: docs/design/icon.png # 1024x1024
+  social_preview: docs/design/social-preview.png # 1280x640; uploaded in the GitHub repo settings
+  preview_gif: docs/preview.gif
+  # In upload order; itch.io wants at least 4 (3 to 5 shown), 1920x1080.
+  screenshots:
+    - docs/screenshots/02_build_mode.png
+    - docs/screenshots/03_inspection.png
+    - docs/screenshots/01_main_menu.png
+    - docs/devlog/img/screenshots-2026-11/later-age-sand.png
+
+theme:
+  bg: "#54D8E7" # the cover's sky blue
+  bg2: "#f5c399" # the banner's peach horizon
+  text: "#1E1D3B" # the icon's dark navy
+  link: "#FFE278" # the tagline's yellow (low contrast; see README)
+  font: Anonymous Pro
+  text_size: Large
+  screenshots_layout: Auto (sidebar)
+  banner_align: Center
+  background_image: none
+
+# The description, in the HTML subset itch.io phones read well: headings, paragraphs, lists,
+# links, strong, code and one image. Inline markup in the strings: **strong**, `code`,
+# [text](url); {{path}} fills in a value from this file (for example {{author.url}}).
+description:
+  - heading: Place. Merge. Rise.
+    blocks:
+      - p: Highrise is an isometric city-builder where same-level buildings merge, 2048 style. Place buildings on an isometric grid, slide them together to make a taller one, and spend your income to build more, boost your city, expand the land and move on to the next age.
+      - image:
+          src: https://raw.githubusercontent.com/vectorviolet/highrise/main/docs/preview.gif
+          alt: Buildings sliding and merging into a taller building on an isometric grid
+  - heading: How to play
+    blocks:
+      - ul:
+          - "**Build:** press BUILD (or Space) to put a new building on a free tile. It earns money on its own."
+          - "**Merge:** slide every building with WASD or the arrow keys. Two neighbors of the same level merge into one building of the next level, and higher levels earn more."
+          - "**Boost:** BOOST places a booster that earns nothing itself but raises the income of the buildings on the tiles it covers. Boosters merge with other boosters, and overlapping ones add up."
+          - "**Expand:** EXPAND grows your land so there is room for more buildings."
+          - "**Next age:** finish the current age's tasks, such as owning a building of a given level or earning a given income per second, then pay for NEXT AGE to unlock the next set of buildings."
+          - "**Inspect and sell:** switch to inspection mode, click a building to see its stats, or sell it."
+  - heading: Features
+    blocks:
+      - ul:
+          - "**Eleven building levels**, each with a visible change: a door, a window, a gate, another floor, a roof."
+          - "**Four ages** with their own look and their own build sounds."
+          - "**Boosters** with five levels and a different coverage in every age."
+          - "**Age tasks:** hover over NEXT AGE to see what is still missing."
+          - "**Your city is saved.** Quit any time and press CONTINUE later."
+          - "**English and Turkish**, with window, UI scale and audio settings."
+  - heading: Controls
+    blocks:
+      - ul:
+          - "**Move and merge buildings:** WASD or the arrow keys."
+          - "**Build:** the BUILD button or Space."
+          - "**Boost, expand, next age:** the BOOST, EXPAND and NEXT AGE buttons."
+          - "**Inspect or sell a building:** the INFORMATION button, then click a building."
+  - heading: Installing
+    blocks:
+      - p: Play it right here in the browser, or download the zip for your system, unzip it and run the game. No Python needed. On Windows you can also use the installer, `highrise-windows-setup.exe`, from the [GitHub releases]({{repo}}/releases/latest).
+      - ul:
+          - "**Windows:** run `highrise.exe`. The game isn't code-signed, so the first launch may show \"Windows protected your PC\": click **More info**, then **Run anyway**."
+          - "**macOS:** open `Highrise.app`. The app isn't signed, so macOS blocks the first launch: open **System Settings → Privacy & Security**, click **Open Anyway** next to Highrise, then **Open**."
+          - "**Linux:** run `./highrise/highrise`."
+      - p: "Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder."
+  - heading: Credits
+    blocks:
+      - p: "Buildings, UI, icons and sounds from [Kenney](https://www.kenney.nl/) (CC0). Font: Titillium Web (SIL OFL). Music: Sakura Girl - Day Off (CC BY 3.0), [youtu.be/vAv9KtrU_5c](https://youtu.be/vAv9KtrU_5c). The game icon, the cover, the banner and the key arts were generated with OpenAI Codex and post-processed. The full list with licenses is in [CREDITS.md]({{repo}}/blob/main/CREDITS.md)."
+  - heading: Source code
+    blocks:
+      - p: "Highrise is open source (MIT) and built with Python and [pygame-ce](https://github.com/pygame-community/pygame-ce). The code, devlog and changelog are on [GitHub]({{repo}}); bug reports and ideas are welcome in its issues."
+  - heading: Author
+    blocks:
+      - p: "Made by [{{author.name}}]({{author.url}}). Built with Claude Code as a coding assistant; game design, art direction, playtesting and review by me."

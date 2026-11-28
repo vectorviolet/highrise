@@ -108,7 +108,8 @@ The result lands in `dist/highrise/` (`dist/Highrise.app` on macOS). With [Inno 
 ### Cutting a release
 
 A release goes through a "Release x.y.z" PR (version and changelog), then the owner tags the merged
-commit `vx.y.z`. The tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml),
+commit `vx.y.z`. The Release PR also reruns `uv run python scripts/gen_store.py`, because the
+store checklist's release status comes from the version (`tests/test_store.py` fails otherwise). The tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml),
 which builds each OS, attaches the zips to a GitHub release (with the Windows installer, `highrise-windows-setup.exe`, built from `packaging/highrise.iss` with Inno Setup in its own `installer` job; the itch.io channels get the zips only) and pushes each build to its
 [itch.io](https://umutcanekinci.itch.io/highrise) channel with
 [Butler](https://itch.io/docs/butler/). **Run workflow** builds without publishing.

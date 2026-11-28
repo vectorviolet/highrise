@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Development
+
+- The itch.io page's settings live in `docs/store/store.yaml`; `scripts/gen_store.py` renders the description and a field-by-field checklist from it and checks it against the repo (`--check` runs in the tests), and a weekly workflow compares the public page with it and keeps one issue open while they differ. The stale store facts (HTML kind, Web platform, the `html5` channel, the installer, 1.1.0, the LinkedIn author link) are fixed ([ADR 0005](docs/decisions/0005-store-settings-as-data.md), [devlog](docs/devlog/2026-11-28-store-settings-as-yaml.md)).
+
 ## [1.1.0] – 2026-11-19
 
 Highrise in the browser: an itch.io web build with saves in the browser, a Windows installer,

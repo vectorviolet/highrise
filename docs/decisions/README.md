@@ -17,6 +17,7 @@ links; a changed decision gets a new ADR that supersedes the old one.
 | [0002](0002-settings-table.md) | Player settings in their own table | Accepted | 2026-11-04 | #29, PR #34 |
 | [0003](0003-saves-in-the-user-data-folder.md) | Saves in the user-data folder (packaged build only) | Accepted | 2026-11-18 | #57, PR #99 |
 | [0004](0004-web-build.md) | Browser build using Chokepoint's pygbag recipe | Proposed | 2026-11-18 | #97, PR #102 |
+| [0005](0005-store-settings-as-data.md) | Store page settings as data, with a generated description and a drift check | Accepted | 2026-11-28 | #109, PR #110 |
 <!-- index:end -->
 
 ## Adding an ADR
