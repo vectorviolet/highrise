@@ -1,9 +1,9 @@
 # 0005. Store page settings as data, with a generated description and a drift check
-<!-- index | refs: #109 -->
+<!-- index | refs: #109, PR #110 -->
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Issues / PRs:** [#109](https://github.com/vectorviolet/highrise/issues/109)
+- **Issues / PRs:** [#109](https://github.com/vectorviolet/highrise/issues/109), [PR #110](https://github.com/vectorviolet/highrise/pull/110)
 
 ## Context
 

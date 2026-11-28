@@ -1,7 +1,7 @@
 # Store settings as YAML, a generated description and a drift check
-<!-- index | refs: #109 | area: Docs, release -->
+<!-- index | refs: #109, PR #110 | area: Docs, release -->
 
-**Date:** 2026-11-28 · **Area:** Docs, release · **Issue:** [#109](https://github.com/vectorviolet/highrise/issues/109)
+**Date:** 2026-11-28 · **Area:** Docs, release · **Issue:** [#109](https://github.com/vectorviolet/highrise/issues/109) · **PR:** [#110](https://github.com/vectorviolet/highrise/pull/110)
 
 ## Context
 

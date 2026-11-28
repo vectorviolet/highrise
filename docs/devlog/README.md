@@ -32,7 +32,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-11-11 | [README screenshots and preview GIF](2026-11-11-readme-screenshots.md) | Docs | #44, PR #81 |
 | 2026-11-18 | [Saves in the user-data folder and a Windows installer](2026-11-18-user-data-and-installer.md) | Platform, release | #57, PR #99 |
 | 2026-11-18 | [Browser build](2026-11-18-web-build.md) | Web, persistence | #97, PR #102 |
-| 2026-11-28 | [Store settings as YAML, a generated description and a drift check](2026-11-28-store-settings-as-yaml.md) | Docs, release | #109 |
+| 2026-11-28 | [Store settings as YAML, a generated description and a drift check](2026-11-28-store-settings-as-yaml.md) | Docs, release | #109, PR #110 |
 <!-- index:end -->
 
 ## Adding an entry
