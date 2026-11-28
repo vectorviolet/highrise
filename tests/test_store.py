@@ -145,3 +145,20 @@ def test_languages_are_not_checked_without_a_lang_folder(store, tmp_path):
     assert gen._check_languages(store, tmp_path) == []
     (tmp_path / "config" / "lang").mkdir(parents=True)
     assert any("languages:" in p for p in gen._check_languages(store, tmp_path))
+
+
+def test_a_game_without_a_banner_is_valid_and_the_checklist_says_none(store):
+    store = copy.deepcopy(store)
+    store["media"]["banner"] = None
+    store["media"]["banner_preview"] = None
+    assert gen.validate(store) == []
+    text = gen.render_checklist(store)
+    assert "| Banner | none |" in text
+    assert "| Images | Banner | none |" in text
+
+
+def test_no_github_release_files_is_valid_and_leaves_out_the_note(store):
+    store = copy.deepcopy(store)
+    store["github_release_files"] = []
+    assert gen.validate(store) == []
+    assert "Only on the [GitHub release]" not in gen.render_checklist(store)

@@ -187,9 +187,10 @@ def _check_listing(store: dict[str, Any]) -> list[str]:
 
 def _check_files(store: dict[str, Any], root: Path) -> list[str]:
     media = store["media"]
-    files = [v for k, v in media.items() if k != "screenshots"] + list(
-        media["screenshots"]
-    )
+    # banner and banner_preview may be null (a game without a banner).
+    files = [
+        v for k, v in media.items() if k != "screenshots" and v is not None
+    ] + list(media["screenshots"])
     problems = [
         f"media: file '{rel}' does not exist"
         for rel in files
@@ -361,7 +362,7 @@ def render_checklist(store: dict[str, Any]) -> str:
         ("Community", _community(store["community"])),
         ("Visibility and access", store["visibility"]),
         ("Cover image", f"`{media['cover']}`"),
-        ("Banner", f"`{media['banner']}` (preview: `{media['banner_preview']}`)"),
+        ("Banner", _banner(media)),
         ("Icon", f"`{media['icon']}`"),
         (
             "GitHub social preview",
@@ -396,14 +397,17 @@ def render_checklist(store: dict[str, Any]) -> str:
             f"{_cell(', '.join(upload['executable_for']) or 'none')} | "
             f"{_cell(upload.get('kind', 'default'))} |"
         )
+    if store["github_release_files"]:
+        lines += [
+            "",
+            "Only on the [GitHub release]("
+            f"{store['repo']}/releases/latest) (not uploaded to itch.io): "
+            + "; ".join(
+                f"`{f['file']}` ({f['note']})" for f in store["github_release_files"]
+            )
+            + ".",
+        ]
     lines += [
-        "",
-        "Only on the [GitHub release]("
-        f"{store['repo']}/releases/latest) (not uploaded to itch.io): "
-        + "; ".join(
-            f"`{f['file']}` ({f['note']})" for f in store["github_release_files"]
-        )
-        + ".",
         "",
         "## Browser embed",
         "",
@@ -451,13 +455,25 @@ def render_checklist(store: dict[str, Any]) -> str:
         f"| Text | Font | {_cell(theme['font'])} |",
         f"| Text | Size | {_cell(theme['text_size'])} |",
         f"| Layout | Screenshots | {_cell(theme['screenshots_layout'])} |",
-        f"| Images | Banner | `{media['banner']}`, align {_cell(theme['banner_align'])} |",
+        f"| Images | Banner | {_theme_banner(media, theme)} |",
         f"| Images | Background | {_cell(theme['background_image'])} |",
         "",
         f"Author link: [{store['author']['name']}]({store['author']['url']}).",
         "",
     ]
     return "\n".join(lines)
+
+
+def _banner(media: dict[str, Any]) -> str:
+    if media["banner"] is None:
+        return "none"
+    return f"`{media['banner']}` (preview: `{media['banner_preview']}`)"
+
+
+def _theme_banner(media: dict[str, Any], theme: dict[str, Any]) -> str:
+    if media["banner"] is None:
+        return "none"
+    return f"`{media['banner']}`, align {_cell(theme['banner_align'])}"
 
 
 def _cell(value: str) -> str:
