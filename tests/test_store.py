@@ -139,3 +139,9 @@ def test_table_cells_escape_pipes(store):
     text = gen.render_checklist(store)
     assert r"a \| b" in text
     assert r"Mono \| Bold" in text
+
+
+def test_languages_are_not_checked_without_a_lang_folder(store, tmp_path):
+    assert gen._check_languages(store, tmp_path) == []
+    (tmp_path / "config" / "lang").mkdir(parents=True)
+    assert any("languages:" in p for p in gen._check_languages(store, tmp_path))

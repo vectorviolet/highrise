@@ -203,7 +203,10 @@ def _check_files(store: dict[str, Any], root: Path) -> list[str]:
 
 
 def _check_languages(store: dict[str, Any], root: Path) -> list[str]:
-    lang_files = {p.stem for p in (root / "config" / "lang").glob("*.yaml")}
+    lang_dir = root / "config" / "lang"
+    if not lang_dir.is_dir():
+        return []  # a game without translations has nothing to cross-check
+    lang_files = {p.stem for p in lang_dir.glob("*.yaml")}
     if set(store["languages"]) == lang_files:
         return []
     return [
