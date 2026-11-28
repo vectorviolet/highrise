@@ -60,7 +60,14 @@ def test_parses_the_saved_page(page):
         "Place. Merge. Rise. Highrise is an isometric city-builder"
     )
     assert page["description"].endswith("playtesting and review by me.")
-    assert "https://umutcanekinci.itch.io" in page["links"]
+    assert page["links"] == [
+        "https://github.com/pygame-community/pygame-ce",
+        "https://github.com/vectorviolet/highrise",
+        "https://github.com/vectorviolet/highrise/blob/main/CREDITS.md",
+        "https://umutcanekinci.itch.io",
+        "https://www.kenney.nl/",
+        "https://youtu.be/vAv9KtrU_5c",
+    ]
 
 
 def test_saved_page_differs_only_where_the_facts_changed(drift, store, page):
