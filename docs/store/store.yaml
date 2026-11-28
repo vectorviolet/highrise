@@ -67,8 +67,8 @@ github_release_files:
     note: the Windows installer, linked from the install text
 
 browser_embed:
-  width: 1280
-  height: 720
+  width: 960
+  height: 540
   fullscreen_button: true
   mobile_friendly: false
   note: The game needs a keyboard and mouse, so mobile friendly is off.
