@@ -64,14 +64,14 @@ uploads:
 # Files that are only on the GitHub release (checked to appear in release.yml).
 github_release_files:
   - file: highrise-windows-setup.exe
-    note: The Windows installer; linked from the install text, not uploaded to itch.io.
+    note: the Windows installer, linked from the install text
 
 browser_embed:
   width: 1280
   height: 720
   fullscreen_button: true
   mobile_friendly: false
-  note: "Fullscreen button on. Mobile friendly off: the game needs a keyboard and mouse."
+  note: The game needs a keyboard and mouse, so mobile friendly is off.
 
 ai_disclosure:
   uses_ai: true

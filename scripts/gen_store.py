@@ -76,6 +76,7 @@ REQUIRED_KEYS = (
     "theme",
     "description",
 )
+VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 PLACEHOLDER = re.compile(r"\{\{([\w.]+)\}\}")
 INLINE = re.compile(r"\*\*(.+?)\*\*|`(.+?)`|\[(.+?)\]\((.+?)\)")
@@ -115,7 +116,11 @@ def latest_tag(root: Path = ROOT) -> str | None:
 
 
 def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.lstrip("v").split("."))
+    """(major, minor, patch) of `X.Y.Z` or `vX.Y.Z`."""
+    match = VERSION.fullmatch(version)
+    if match is None:
+        raise StoreError(f"version '{version}' is not X.Y.Z")
+    return tuple(int(part) for part in match.groups())
 
 
 def release_channels(
@@ -209,6 +214,8 @@ def _check_languages(store: dict[str, Any], root: Path) -> list[str]:
 
 def _check_version(root: Path) -> list[str]:
     version = project_version(root)
+    if VERSION.fullmatch(version) is None:
+        return [f"version: pyproject.toml's '{version}' is not X.Y.Z"]
     tag = latest_tag(root)
     if tag is not None and version_key(tag) > version_key(version):
         return [f"version: latest tag {tag} is newer than pyproject.toml's {version}"]
@@ -337,7 +344,7 @@ def render_checklist(store: dict[str, Any]) -> str:
         ("Short description or tagline", store["tagline"]),
         ("Classification", store["classification"]),
         ("Kind of project", store["kind"]),
-        ("Release status", f"{store['release_status']} ({version} is out)"),
+        ("Release status", f"{store['release_status']} (as of {version})"),
         ("Platforms", ", ".join(store["platforms"])),
         ("Genre", ", ".join(store["genre"])),
         ("Tags (max 10)", ", ".join(store["tags"])),
@@ -382,16 +389,16 @@ def render_checklist(store: dict[str, Any]) -> str:
     ]
     for upload in store["uploads"]:
         lines.append(
-            f"| `{upload['file']}` | `{upload['channel']}` | "
-            f"{', '.join(upload['executable_for']) or 'none'} | {upload.get('kind', 'default')} |"
+            f"| `{_cell(upload['file'])}` | `{_cell(upload['channel'])}` | "
+            f"{_cell(', '.join(upload['executable_for']) or 'none')} | "
+            f"{_cell(upload.get('kind', 'default'))} |"
         )
     lines += [
         "",
         "Only on the [GitHub release]("
         f"{store['repo']}/releases/latest) (not uploaded to itch.io): "
         + "; ".join(
-            f"`{f['file']}` ({f['note'].rstrip('.')})"
-            for f in store["github_release_files"]
+            f"`{f['file']}` ({f['note']})" for f in store["github_release_files"]
         )
         + ".",
         "",
@@ -400,7 +407,7 @@ def render_checklist(store: dict[str, Any]) -> str:
         f"- Size: {embed['width']} x {embed['height']}",
         f"- Fullscreen button: {'on' if embed['fullscreen_button'] else 'off'}",
         f"- Mobile friendly: {'on' if embed['mobile_friendly'] else 'off'}",
-        f"- {embed['note']}",
+        f"- Why: {embed['note']}",
         "",
         "## AI disclosure",
         "",
@@ -438,11 +445,11 @@ def render_checklist(store: dict[str, Any]) -> str:
         f"| Color | BG 2 | `{theme['bg2']}` |",
         f"| Color | Text | `{theme['text']}` |",
         f"| Color | Link | `{theme['link']}` |",
-        f"| Text | Font | {theme['font']} |",
-        f"| Text | Size | {theme['text_size']} |",
-        f"| Layout | Screenshots | {theme['screenshots_layout']} |",
-        f"| Images | Banner | `{media['banner']}`, align {theme['banner_align']} |",
-        f"| Images | Background | {theme['background_image']} |",
+        f"| Text | Font | {_cell(theme['font'])} |",
+        f"| Text | Size | {_cell(theme['text_size'])} |",
+        f"| Layout | Screenshots | {_cell(theme['screenshots_layout'])} |",
+        f"| Images | Banner | `{media['banner']}`, align {_cell(theme['banner_align'])} |",
+        f"| Images | Background | {_cell(theme['background_image'])} |",
         "",
         f"Author link: [{store['author']['name']}]({store['author']['url']}).",
         "",

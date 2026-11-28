@@ -20,6 +20,12 @@ status (1.0.0 instead of 1.1.0). Nothing noticed, because nothing compared the p
   compares the public page with the YAML and opens an issue when they differ. The owner still pastes.
 - **Browser automation of the edit page**, with a login cookie in CI, so the page updates itself.
 
+Before and after, side by side: the old prose table (left) said Downloadable and had no Web
+platform; the generated checklist (right) is one row per edit-page field, from the same data as the
+description.
+
+<img src="img/109-store-before-after.png" width="640">
+
 ## Decision
 
 The owner chose the second option on 2026-11-28. Highrise goes first and is the model for the other

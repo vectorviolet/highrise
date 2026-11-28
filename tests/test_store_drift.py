@@ -136,3 +136,47 @@ def test_exit_codes(drift, tmp_path, capsys):
     broken.write_text("<html><body>nothing here</body></html>", encoding="utf-8")
     assert drift.main(["--html", str(broken)]) == 2
     assert "layout" in capsys.readouterr().err
+
+
+# What a layout change looks like: each row label (or the statement's class) renamed.
+RENAMES = {
+    "<td>Status</td>": "<td>State</td>",
+    "<td>Platforms</td>": "<td>Systems</td>",
+    "<td>Genre</td>": "<td>Kind</td>",
+    "<td>Tags</td>": "<td>Labels</td>",
+    "<td>AI Disclosure</td>": "<td>AI</td>",
+    'class="ai_disclosure_statement"': 'class="renamed"',
+}
+
+
+@pytest.mark.parametrize("old", RENAMES)
+def test_a_missing_info_row_is_a_parse_error_not_drift(drift, old):
+    text = FIXTURE.read_text(encoding="utf-8")
+    assert old in text
+    with pytest.raises(drift.PageError, match="layout change"):
+        drift.parse_page(text.replace(old, RENAMES[old], 1))
+
+
+def test_ai_rows_are_optional_when_the_game_uses_no_ai(drift):
+    text = FIXTURE.read_text(encoding="utf-8").replace(
+        "<td>AI Disclosure</td>", "<td>AI</td>"
+    )
+    assert drift.parse_page(text, uses_ai=False)["ai_kinds"] == []
+
+
+def test_a_stray_end_tag_does_not_drop_the_rest(drift):
+    text = FIXTURE.read_text(encoding="utf-8")
+    stray = text.replace("<h2>How to play</h2>", "</span></p><h2>How to play</h2>", 1)
+    assert stray != text
+    assert drift.parse_page(stray) == drift.parse_page(text)
+
+
+def test_any_unexpected_error_exits_2(drift, monkeypatch, capsys):
+    def boom(url):
+        raise UnicodeDecodeError("utf-8", b"x", 0, 1, "bad")
+
+    monkeypatch.setattr(drift, "fetch", boom)
+    assert drift.main([]) == 2
+    assert "could not" in capsys.readouterr().err
+    monkeypatch.setattr(drift, "run", lambda args: 1 / 0)
+    assert drift.main(["--html", str(FIXTURE)]) == 2

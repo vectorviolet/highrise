@@ -26,6 +26,10 @@ no API for editing a game page. What goes into it lives in data, not prose:
    `uv run python scripts/check_store_drift.py`. The release workflow only uploads builds with
    Butler; it never touches the page text.
 
+The release status in the checklist comes from the version in `pyproject.toml`, so a "Release
+x.y.z" PR reruns the generator ("as of x.y.z"). The latest git tag is only cross-checked (it may not
+be newer than the version), because CI checkouts have no tags and the output must not depend on them.
+
 When the game changes in a way players see (controls, features, ages), update `store.yaml` in the same
 PR, regenerate and paste again. The reasoning for this setup is in
 [ADR 0005](../decisions/0005-store-settings-as-data.md).

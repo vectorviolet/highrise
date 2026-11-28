@@ -12,7 +12,7 @@ run `uv run python scripts/gen_store.py`, then paste. The reasoning behind the v
 | Short description or tagline | An isometric city-builder where same-level buildings merge 2048-style. |
 | Classification | Games |
 | Kind of project | HTML |
-| Release status | Released (1.1.0 is out) |
+| Release status | Released (as of 1.1.0) |
 | Platforms | Windows, macOS, Linux, Web |
 | Genre | Strategy, Puzzle |
 | Tags (max 10) | City Builder, Isometric, 2048, Casual, Relaxing, Idle, 2D, Singleplayer, Open Source |
@@ -43,14 +43,14 @@ platform filters show.
 | `highrise-osx.zip` | `osx` | macOS | default |
 | `highrise-web.zip` | `html5` | none | This file will be played in the browser |
 
-Only on the [GitHub release](https://github.com/vectorviolet/highrise/releases/latest) (not uploaded to itch.io): `highrise-windows-setup.exe` (The Windows installer; linked from the install text, not uploaded to itch.io).
+Only on the [GitHub release](https://github.com/vectorviolet/highrise/releases/latest) (not uploaded to itch.io): `highrise-windows-setup.exe` (the Windows installer, linked from the install text).
 
 ## Browser embed
 
 - Size: 1280 x 720
 - Fullscreen button: on
 - Mobile friendly: off
-- Fullscreen button on. Mobile friendly off: the game needs a keyboard and mouse.
+- Why: The game needs a keyboard and mouse, so mobile friendly is off.
 
 ## AI disclosure
 

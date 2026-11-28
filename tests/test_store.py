@@ -81,7 +81,7 @@ def test_inline_markup_and_placeholders(store):
 
 
 def test_release_status_follows_the_project_version(store):
-    assert f"({gen.project_version()} is out)" in gen.render_checklist(store)
+    assert f"(as of {gen.project_version()})" in gen.render_checklist(store)
 
 
 def _problems(store, mutate):
@@ -124,3 +124,18 @@ def test_validate_reports_mismatches(store, mutate, expected):
 def test_a_newer_tag_than_the_version_is_an_error(store, monkeypatch):
     monkeypatch.setattr(gen, "latest_tag", lambda root=gen.ROOT: "v99.0.0")
     assert any("newer than pyproject" in p for p in gen.validate(store))
+
+
+def test_a_prerelease_version_is_a_problem_not_a_traceback(store, monkeypatch):
+    monkeypatch.setattr(gen, "project_version", lambda root=gen.ROOT: "1.2.0.dev0")
+    problems = gen.validate(store)
+    assert any("1.2.0.dev0" in p and "X.Y.Z" in p for p in problems)
+
+
+def test_table_cells_escape_pipes(store):
+    store = copy.deepcopy(store)
+    store["uploads"][3]["kind"] = "a | b"
+    store["theme"]["font"] = "Mono | Bold"
+    text = gen.render_checklist(store)
+    assert r"a \| b" in text
+    assert r"Mono \| Bold" in text

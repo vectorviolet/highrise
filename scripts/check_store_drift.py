@@ -17,8 +17,8 @@ and statement), the description's text and its links. The checks that the page c
 from __future__ import annotations
 
 import argparse
+import http.client
 import sys
-import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -87,6 +87,8 @@ class PageParser(HTMLParser):
             self._in_title = False
         if tag in VOID:
             return
+        if not any(open_tag == tag for open_tag, _ in self._stack):
+            return  # a stray end tag must not empty the stack
         while self._stack:
             popped, _ = self._stack.pop()
             if popped == tag:
@@ -114,7 +116,7 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
-def parse_page(page: str) -> dict[str, Any]:
+def parse_page(page: str, uses_ai: bool = True) -> dict[str, Any]:
     parser = PageParser()
     parser.feed(page)
     if (
@@ -126,13 +128,24 @@ def parse_page(page: str) -> dict[str, Any]:
             "title, meta description or description not found; did itch.io's layout change?"
         )
     rows = parser.rows
+    required = ["Status", "Platforms", "Genre", "Tags"]
+    if uses_ai:
+        required.append("AI Disclosure")
+    missing = [name for name in required if not rows.get(name)]
+    if uses_ai and not parser.statement.strip():
+        missing.append("the AI disclosure statement")
+    if missing:
+        raise PageError(
+            f"info table row(s) not found: {', '.join(missing)}; "
+            "did itch.io's layout change?"
+        )
     return {
         "title": normalize(parser.title),
         "tagline": normalize(parser.meta["description"]),
-        "status": rows.get("Status", []),
-        "platforms": rows.get("Platforms", []),
-        "genre": rows.get("Genre", []),
-        "tags": rows.get("Tags", []),
+        "status": rows["Status"],
+        "platforms": rows["Platforms"],
+        "genre": rows["Genre"],
+        "tags": rows["Tags"],
         "ai_kinds": rows.get("AI Disclosure", []),
         "ai_statement": normalize(parser.statement),
         "description": normalize("".join(parser.description_text)),
@@ -236,6 +249,14 @@ def main(argv: list[str] | None = None) -> int:
         "--report", type=Path, help="also write the report to this file"
     )
     args = parser.parse_args(argv)
+    try:
+        return run(args)
+    except Exception as error:  # noqa: BLE001 (any failure is "could not check", never "differs")
+        print(f"could not check the page: {error!r}", file=sys.stderr)
+        return 2
+
+
+def run(args: argparse.Namespace) -> int:
     store = gen_store.load_store()
     problems = gen_store.validate(store)
     if problems:
@@ -248,8 +269,8 @@ def main(argv: list[str] | None = None) -> int:
         page = (
             args.html.read_text(encoding="utf-8") if args.html else fetch(store["url"])
         )
-        got = parse_page(page)
-    except (OSError, urllib.error.URLError, PageError) as error:
+        got = parse_page(page, store["ai_disclosure"]["uses_ai"])
+    except (OSError, ValueError, http.client.HTTPException, PageError) as error:
         print(f"could not read the page: {error}", file=sys.stderr)
         return 2
     differences = compare(expected(store), got)
