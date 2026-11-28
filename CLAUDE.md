@@ -16,6 +16,12 @@ comment right under its heading (see the READMEs' templates). The index tables i
 generated: add your entry file, run `uv run python scripts/gen_devlog_index.py`, and never edit
 the tables by hand. `tests/test_devlog_index.py` fails in CI if a table is out of date.
 
+**Store page:** the itch.io page's settings are `docs/store/store.yaml`; `docs/store/description.html`
+and `CHECKLIST.md` are generated from it by `uv run python scripts/gen_store.py` (never edit them by
+hand; `tests/test_store.py` fails when they're stale or the YAML disagrees with the repo). A change
+players see updates the YAML in the same PR; the owner pastes. `scripts/check_store_drift.py`
+compares the public page (weekly workflow). See ADR 0005.
+
 **README media:** `docs/preview.gif` and `docs/screenshots/01-03` come from
 `uv run --group dev python scripts/capture_readme.py` (headless, seeded, saves in a temp folder; it
 also writes the devlog's candidate pictures). A PR that changes how the game looks reruns it and
