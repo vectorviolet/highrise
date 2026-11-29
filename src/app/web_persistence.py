@@ -30,6 +30,9 @@ _STORAGE_NOTICE_TEXT = {
 AUTOSAVE_DELAY_MS = 2000
 # How often the open board is checked for changes nobody asked a save for (the payouts).
 AUTOSAVE_INTERVAL_MS = 10_000
+# A storage warning that still applies is shown again after a save attempt, at most this often
+# (per warning): the owner's choice over a one-time toast and a notice held until fixed.
+STORAGE_NOTICE_REPEAT_MS = 60_000
 
 
 def _int(value: object, default: int, low: int, high: int | None = None) -> int:
@@ -56,7 +59,8 @@ class WebPersistenceMixin(GamePersistenceMixin):
     _storage_queue: tuple[
         str, ...
     ] = ()  # warnings waiting for the one on screen to end
-    _storage_told: frozenset[str] = frozenset()  # shown since they began to apply
+    # When each warning that applies was last shown (ms ticks).
+    _storage_shown_at: dict[str, int] = {}
     web_storage_ok = (
         True  # False when the browser blocks localStorage (nothing survives a reload)
     )
@@ -98,18 +102,26 @@ class WebPersistenceMixin(GamePersistenceMixin):
         """Works out which storage warnings apply: progress that will not survive a reload
         (`unsaved`: a refused write) and an unreadable save that is kept. The notice slot shows
         one message at a time and the two never fit its two lines together, so they show one
-        after the other, the worse news first. A warning already shown is not shown again while
-        it keeps applying (a save that keeps failing must not restart it), and when none applies
-        any more, the one on screen is hidden."""
+        after the other, the worse news first. Called after every save attempt (and on load and
+        New Game): a warning that still applies is shown again then, but at most once every
+        STORAGE_NOTICE_REPEAT_MS, so a save that keeps failing does not restart it every time.
+        One that stops applying is forgotten, and when none applies any more, the one on screen
+        is hidden."""
         keys = []
         if unsaved or not self.web_storage_ok:
             keys.append("storage.unavailable")
         if self.web_save_invalid:
             keys.append("storage.invalid_save")
-        self._storage_told &= frozenset(
-            keys
-        )  # one that stopped applying is news again if it returns
-        self._storage_queue = tuple(k for k in keys if k not in self._storage_told)
+        now = pygame.time.get_ticks()
+        self._storage_shown_at = {
+            k: t for k, t in self._storage_shown_at.items() if k in keys
+        }
+        self._storage_queue = tuple(
+            k
+            for k in keys
+            if k not in self._storage_shown_at
+            or now - self._storage_shown_at[k] >= STORAGE_NOTICE_REPEAT_MS
+        )
         if not keys and self._storage_current:
             self._hide_storage_notice()
 
@@ -133,7 +145,10 @@ class WebPersistenceMixin(GamePersistenceMixin):
         if self._storage_queue and not self._storage_current:
             key = self._storage_queue[0]
             self._storage_queue = self._storage_queue[1:]
-            self._storage_told |= {key}
+            self._storage_shown_at = {
+                **self._storage_shown_at,
+                key: pygame.time.get_ticks(),
+            }
             self._storage_current = key
             self.notice.show(key, _STORAGE_NOTICE_TEXT[key])
 

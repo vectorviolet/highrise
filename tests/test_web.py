@@ -19,6 +19,7 @@ from app.web_persistence import (
     _STORAGE_NOTICE_TEXT,
     AUTOSAVE_DELAY_MS,
     AUTOSAVE_INTERVAL_MS,
+    STORAGE_NOTICE_REPEAT_MS,
 )
 from pygamine import Application
 from pygamine.util.localization import tr
@@ -446,7 +447,9 @@ def game_notice(game, key):
     assert game.notice_slot.owner is game.notice
 
 
-def test_refused_write_shows_the_notice_once_not_on_every_save(browser, monkeypatch):
+def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monkeypatch):
+    now = {"t": 10_000}
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
     game = boot()
     game.add_building(1, 1, 1, "left")
     game.save_game()
@@ -461,23 +464,53 @@ def test_refused_write_shows_the_notice_once_not_on_every_save(browser, monkeypa
     game_notice(game, "storage.unavailable")
     shown = Mock(wraps=game.notice.show)
     monkeypatch.setattr(game.notice, "show", shown)
-    game.save_game()  # still refused: the player was told already
+    now["t"] += STORAGE_NOTICE_REPEAT_MS - 1
+    game.save_game()  # still refused, but the player was told a moment ago
+    game.update()
+    shown.assert_not_called()
+    now["t"] += 1
+    game.save_game()  # still refused, and a minute has passed
+    game.update()
+    shown.assert_called_once_with(
+        "storage.unavailable", _STORAGE_NOTICE_TEXT["storage.unavailable"]
+    )
+    shown.reset_mock()
+    now["t"] += STORAGE_NOTICE_REPEAT_MS - 1
+    game.save_game()  # the minute counts from the last showing
     game.update()
     shown.assert_not_called()
     monkeypatch.setattr(browser.localStorage, "setItem", original)
+    game.save_game()  # works: nothing applies any more
+    assert json.loads(stored(browser))["money"] == game.player.money
+    game.update()
+    now["t"] += STORAGE_NOTICE_REPEAT_MS
     game.save_game()
     game.update()
-    shown.assert_not_called()  # nothing to warn about any more
-    assert json.loads(stored(browser))["money"] == game.player.money
-    assert game.notice_slot.text == ""  # the warning that was on screen is gone
+    shown.assert_not_called()  # it stopped applying: nothing to repeat
     assert game.notice_slot.opacity() == 0
     monkeypatch.setattr(
         browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
     )
     game.player.money += 1
-    game.save_game()  # a new failure is news again
+    game.save_game()  # a new failure is news again, at once
     game.update()
     shown.assert_called_once()
+
+
+def test_a_warning_on_screen_is_hidden_when_a_later_save_works(browser, monkeypatch):
+    game = boot()
+    original = browser.localStorage.setItem
+    monkeypatch.setattr(
+        browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
+    )
+    game.save_game()
+    game_notice(game, "storage.unavailable")
+
+    monkeypatch.setattr(browser.localStorage, "setItem", original)
+    game.save_game()
+
+    assert game.notice_slot.text == ""
+    assert game.notice_slot.opacity() == 0
 
 
 def test_a_kept_unreadable_save_and_a_refused_write_show_one_after_the_other(
@@ -499,7 +532,15 @@ def test_a_kept_unreadable_save_and_a_refused_write_show_one_after_the_other(
     game_notice(game, "storage.invalid_save")  # then the other, not lost
     now["t"] += 10_000
     game.update()
-    assert game.notice_slot.opacity() == 0  # and nothing is shown again
+    assert (
+        game.notice_slot.opacity() == 0
+    )  # and nothing is shown until a minute has passed
+    game._show_storage_notice()
+    game.update()
+    assert game.notice_slot.opacity() == 0
+    now["t"] += STORAGE_NOTICE_REPEAT_MS
+    game._show_storage_notice()  # both are due again, the worse news first
+    game_notice(game, "storage.unavailable")
 
 
 def test_the_english_fallbacks_of_the_storage_notices_equal_the_language_file():

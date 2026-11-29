@@ -44,10 +44,12 @@ stay centered):
   `pygamine.web`. The `Game.cycle_window_mode` override is gone: the engine does the browser
   fullscreen request and shows the F11 label. The DISPLAY page's window mode text is kept (Game
   re-texts it, now from `window_mode`, so it shows the requested state at once).
-- The storage warnings use `app.notice`. The notice is shown once per change (a save that keeps
-  failing doesn't restart it), after the engine's first-frame private-window notice, because the
-  newest message wins. If both a kept unreadable save and a refused write apply, the refused
-  write is the one shown.
+- The storage warnings use `app.notice`, after the engine's first-frame private-window notice
+  (the newest message wins). The owner decided: while a warning still applies (blocked storage,
+  a refused write, a kept unreadable save) it is shown again after a save attempt, at most once
+  every 60 s per warning (`STORAGE_NOTICE_REPEAT_MS`), and it is hidden when it stops applying.
+  If both a refused write and a kept unreadable save apply, they show one after the other (they
+  don't fit the pill's two lines together), the worse news first.
 - The private-window notice stays on (engine default). `notice.private_window` and
   `window_mode.*` are in both language files; the Turkish texts for the notice and the row
   ("SÜRÜMÜ GÖSTER") are the owner's. The F11 label texts are written like sentences ("Tam ekran"),
@@ -59,6 +61,10 @@ stay centered):
 - Drawing the label in the engine's menus: the engine can't tell a menu from the board.
 - Keeping the template's notice box too: two places for messages, and it covered the browser's
   fullscreen notice.
+- Showing a storage warning once as a 6 s toast: a player who looked away would never see it
+  while their progress is at risk.
+- Holding the warning on screen until the problem is fixed: it would sit over the game for the
+  whole session.
 - A separate "reset version label" button: the page already has one reset.
 
 ## Result
