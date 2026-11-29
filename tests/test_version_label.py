@@ -115,6 +115,30 @@ def test_every_menu_page_draws_the_label(panel):
     assert drawn(game)
 
 
+def _luminance(rgb) -> float:
+    def channel(c: float) -> float:
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+@pytest.mark.parametrize("panel", MENU_PANELS)
+def test_the_label_is_readable_on_every_menu_background(panel):
+    # The engine's default light gray was unreadable on the yellow menus (owner play-test).
+    # Blend the label's color over the panel's background at its opacity and require WCAG's
+    # 4.5:1 for normal text.
+    settings = yaml.safe_load(Path("config/settings.yaml").read_text(encoding="utf-8"))
+    background = pygame.Color(settings["ui"]["background_colors"][panel])[:3]
+    style = started_game().version_label.style
+    alpha = style.opacity / 255
+    shown = [alpha * fg + (1 - alpha) * bg for fg, bg in zip(style.color, background)]
+    light, dark = sorted((_luminance(shown), _luminance(background)), reverse=True)
+
+    assert (light + 0.05) / (dark + 0.05) >= 4.5
+
+
 def test_the_board_never_draws_the_label():
     game = started_game()
     game.open_panel("game")

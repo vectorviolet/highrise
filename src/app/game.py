@@ -43,7 +43,7 @@ from pygamine import (
 from pygamine import MenuController
 from pygamine import VersionLabelStyle
 from pygamine.util.localization import DEFAULT_LANGUAGE, localization, tr
-from ui.button_text import make_button_text_factory
+from ui.button_text import YELLOW_TEXT_COLOR, make_button_text_factory
 from ui.cash_display import apply_cash_display
 from ui.dust_effect import DustBursts, DustConfig, DustLayer
 from ui.floating_text import FloatingTextConfig, FloatingTexts
@@ -64,6 +64,9 @@ WEB_MAX_CATCH_UP_MS = 50
 
 # The window and taskbar icon: the plate-less tower, crisp at the small sizes the OS shows.
 WINDOW_ICON = resource_path("assets", "images", "icon", "icon_64.png")
+# The version label sits on the yellow menus: 0-255, faded but readable (#1E1D3B over yellow).
+VERSION_LABEL_OPACITY = 190
+
 # Manifest key of the background music. Optional: without it the game plays
 # no music and hides the music volume control (it would control nothing --
 # the splash plays before the saved volumes are applied).
@@ -1120,8 +1123,14 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.skip_intro = settings.skip_intro
         self.ui_scale = settings.ui_scale
         self.audio.set_master_volume(settings.master_volume)
-        # The label uses the game's font and follows its UI scale (see set_ui_scale).
-        self.version_label.style = VersionLabelStyle(font_file=self.money_font_path)
+        # The label uses the game's font and follows its UI scale (see set_ui_scale). The engine's
+        # light gray is for dark backgrounds; every menu here is yellow, so it uses the dark navy of
+        # the text on yellow buttons, a little faded.
+        self.version_label.style = VersionLabelStyle(
+            font_file=self.money_font_path,
+            color=YELLOW_TEXT_COLOR,
+            opacity=VERSION_LABEL_OPACITY,
+        )
         self.version_label.ui_scale = self.ui_scale / 100
         self.version_label.enabled = settings.version_label
 

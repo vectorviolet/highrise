@@ -161,7 +161,7 @@ SQLite database `database.db`: in `databases/` (cwd-relative) when run from sour
 
 ### Version label
 
-`Game.version_label` is pygamine's `VersionLabel` (ADR 0007): `v1.1.0` in a packaged build and the web, `v1.1.0-dev` from source, read from `pyproject.toml`, which the PyInstaller spec (`datas`) and `scripts/build_web.py` bundle. `Game.draw` draws it on every panel except `game` (so every menu page, never the board), before the notice slot; `Game.set_ui_scale` keeps its `ui_scale` in sync and it uses the money font. The DISPLAY page's VERSION LABEL row (`set_version_label`, saved at once, default ON, reset by RESET UI together with the UI scale) switches it. `tests/test_version_label.py` draws it and checks no bottom-right menu button is covered at any UI scale.
+`Game.version_label` is pygamine's `VersionLabel` (ADR 0007): `v1.1.0` in a packaged build and the web, `v1.1.0-dev` from source, read from `pyproject.toml`, which the PyInstaller spec (`datas`) and `scripts/build_web.py` bundle. `Game.draw` draws it on every panel except `game` (so every menu page, never the board), before the notice slot; `Game.set_ui_scale` keeps its `ui_scale` in sync and it uses the money font in the dark navy `YELLOW_TEXT_COLOR` at `VERSION_LABEL_OPACITY` (the engine's light gray is unreadable on the yellow menus). The DISPLAY page's VERSION LABEL row (`set_version_label`, saved at once, default ON, reset by RESET UI together with the UI scale) switches it. `tests/test_version_label.py` draws it and checks no bottom-right menu button is covered at any UI scale.
 
 ### Audio
 

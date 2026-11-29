@@ -38,6 +38,9 @@ stay centered):
 - Every panel except the board draws the label, before the notice slot. It follows the UI scale and
   uses the game's font, and a test checks that no menu button is covered at any UI scale and
   resolution.
+- Color: the engine's light gray at low opacity was unreadable on the yellow menus (owner
+  play-test), so the label uses the dark navy of the text on yellow buttons (`YELLOW_TEXT_COLOR`,
+  #1E1D3B) at opacity 190 of 255. A test requires 4.5:1 contrast on every menu's background.
 - The setting is saved the moment it changes (the `settings` table, a `version_label` column added
   to old databases; the browser's localStorage), applied at once and reset by RESET UI.
 - `util/web.py` keeps only Highrise's own `storage_available()` probe; everything else is
@@ -65,6 +68,7 @@ stay centered):
   while their progress is at risk.
 - Holding the warning on screen until the problem is fixed: it would sit over the game for the
   whole session.
+- The engine's default light gray: about 1.1:1 contrast on yellow, unreadable.
 - A separate "reset version label" button: the page already has one reset.
 
 ## Result
