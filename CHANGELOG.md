@@ -9,8 +9,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A small version label (`v1.1.0` in a release, `v1.1.0-dev` from source) in the bottom-right corner of every menu page, never on the board. The DISPLAY page has a VERSION LABEL row (on by default, saved at once) and its reset button, now RESET UI, resets it too ([PR #PR](https://github.com/vectorviolet/highrise/pull/PR), [devlog](docs/devlog/2026-11-29-version-label.md)).
-- In the browser F11 asks for fullscreen and a small label names the mode, and the first frame shows "Progress is saved in this browser. Private windows don't keep it." (also in Turkish); the "storage unavailable" warning moved from a box at the top of the page into the same bottom-center slot (one message at a time, the newest wins) ([PR #PR](https://github.com/vectorviolet/highrise/pull/PR), [devlog](docs/devlog/2026-11-29-version-label.md)).
+- A small version label (`v1.1.0` in a release, `v1.1.0-dev` from source) in the bottom-right corner of every menu page, never on the board. The DISPLAY page has a VERSION LABEL row (on by default, saved at once) and its reset button, now RESET UI, resets it too ([PR #116](https://github.com/vectorviolet/highrise/pull/116), [devlog](docs/devlog/2026-11-29-version-label.md)).
+- In the browser F11 asks for fullscreen and a small label names the mode, and the first frame shows "Progress is saved in this browser. Private windows don't keep it." (also in Turkish); the "storage unavailable" warning moved from a box at the top of the page into the same bottom-center slot (one message at a time, the newest wins) ([PR #116](https://github.com/vectorviolet/highrise/pull/116), [devlog](docs/devlog/2026-11-29-version-label.md)).
 
 ### Development
 

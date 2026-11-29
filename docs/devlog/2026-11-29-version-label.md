@@ -1,5 +1,5 @@
 # Version label and the new pygamine
-<!-- index | refs: #114, #103, PR #PR | area: Menus, web -->
+<!-- index | refs: #114, #103, PR #116 | area: Menus, web -->
 
 **Date:** 2026-11-29 · **Area:** Menus, web · **Issues:** [#114](https://github.com/vectorviolet/highrise/issues/114), [#103](https://github.com/vectorviolet/highrise/issues/103) · **Engine ADRs:** pygamine [0006](https://github.com/vectorviolet/pygamine/blob/main/docs/decisions/0006-web-helpers.md), [0007](https://github.com/vectorviolet/pygamine/blob/main/docs/decisions/0007-version-label.md)
 
