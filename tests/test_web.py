@@ -7,13 +7,19 @@ import platform
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 from unittest.mock import Mock
 
 import pygame
 import pytest
+import yaml
 
 from app.game import WEB_FPS, Game
-from app.web_persistence import AUTOSAVE_DELAY_MS, AUTOSAVE_INTERVAL_MS
+from app.web_persistence import (
+    _STORAGE_NOTICE_TEXT,
+    AUTOSAVE_DELAY_MS,
+    AUTOSAVE_INTERVAL_MS,
+)
 from pygamine import Application
 from pygamine.util.localization import tr
 
@@ -243,6 +249,27 @@ def test_the_display_page_shows_the_requested_fullscreen_state(browser):
     assert entry.text == tr("common.disabled")
 
 
+def test_leaving_fullscreen_with_the_browsers_own_escape_updates_the_display_page(
+    browser,
+):
+    game = boot()
+    game.open_panel("display_settings")
+    game.clock = Mock(get_time=lambda: 0)
+    entry = game.panel_manager["display_settings"]["window_mode_entry_text"]
+    game.cycle_window_mode()
+    browser.settle()
+    game._poll_web_fullscreen()  # the request is over: the browser's state counts
+    game.update()
+    assert entry.text == tr("common.enabled")
+
+    browser.document.fullscreenElement = None  # Esc: no request of ours is pending
+    browser.pygamineFullscreen.changed = True
+    game.update()
+
+    assert game.window_mode == "windowed"
+    assert entry.text == tr("common.disabled")
+
+
 def test_empty_expanded_board_can_continue_after_reload(browser):
     game = boot()
     game.player.money = 10000
@@ -442,6 +469,8 @@ def test_refused_write_shows_the_notice_once_not_on_every_save(browser, monkeypa
     game.update()
     shown.assert_not_called()  # nothing to warn about any more
     assert json.loads(stored(browser))["money"] == game.player.money
+    assert game.notice_slot.text == ""  # the warning that was on screen is gone
+    assert game.notice_slot.opacity() == 0
     monkeypatch.setattr(
         browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
     )
@@ -449,6 +478,38 @@ def test_refused_write_shows_the_notice_once_not_on_every_save(browser, monkeypa
     game.save_game()  # a new failure is news again
     game.update()
     shown.assert_called_once()
+
+
+def test_a_kept_unreadable_save_and_a_refused_write_show_one_after_the_other(
+    browser, monkeypatch
+):
+    now = {"t": 10_000}
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
+    path = boot().web_save.path.as_posix()
+    browser.localStorage.setItem(f"pygamine:{path}", "{broken")
+    game = boot()
+    game.web_storage_ok = False
+    game._show_storage_notice()
+
+    game_notice(game, "storage.unavailable")  # the worse news first
+    now["t"] += 1_000
+    game.update()
+    assert game.notice_slot.text == tr("storage.unavailable")  # still on screen
+    now["t"] += 10_000
+    game_notice(game, "storage.invalid_save")  # then the other, not lost
+    now["t"] += 10_000
+    game.update()
+    assert game.notice_slot.opacity() == 0  # and nothing is shown again
+
+
+def test_the_english_fallbacks_of_the_storage_notices_equal_the_language_file():
+    english = yaml.safe_load(Path("config/lang/en.yaml").read_text(encoding="utf-8"))
+
+    assert set(_STORAGE_NOTICE_TEXT) == {
+        f"storage.{name}" for name in english["storage"]
+    }
+    for key, text in _STORAGE_NOTICE_TEXT.items():
+        assert text == english["storage"][key.split(".")[1]]
 
 
 def test_the_storage_notice_comes_after_the_engines_private_window_notice(browser):

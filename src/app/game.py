@@ -732,11 +732,11 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
                 over_world=not self.info_panel.is_active,
             )
             self._draw_task_list()
-        self.cloud_animation.draw(self.window)
         if self.panel_manager.current_panel != "game":
-            # Every menu page, never the board. Before the notice slot, which Application
-            # draws last.
+            # Every menu page, never the board. Under the transition clouds, and before the
+            # notice slot, which Application draws last.
             self.version_label.draw(self.window)
+        self.cloud_animation.draw(self.window)
         super().draw()
 
     def _task_rows(self) -> list[TaskRow]:

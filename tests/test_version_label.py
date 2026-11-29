@@ -50,6 +50,15 @@ def click(game: Game, name: str, panel: str = "display_settings") -> None:
         game.handle_event(pygame.event.Event(kind, button=1, pos=center))
 
 
+def clear_clouds(game: Game) -> None:
+    """Lets the transition clouds of a panel change drift off: they cover the label."""
+    for _ in range(600):
+        if not game.cloud_animation:
+            return
+        game.update()
+    raise AssertionError("the clouds never left")
+
+
 def frame(game: Game) -> bytes:
     game.window.fill("black")
     game.draw()
@@ -58,6 +67,7 @@ def frame(game: Game) -> bytes:
 
 def drawn(game: Game) -> bool:
     """True when the open panel's frame differs with the label on and off."""
+    clear_clouds(game)
     enabled = game.version_label.enabled
     game.version_label.enabled = True
     on = frame(game)
@@ -80,9 +90,21 @@ def test_the_label_is_on_by_default_and_shows_the_version_from_pyproject():
     game = started_game()
 
     assert game.version_label.enabled
-    # A build that forgot to bundle pyproject.toml raises here instead of drawing.
     assert game.version_label.text == game_version()
     assert game.version_label.text.startswith("v")
+
+
+def test_a_menu_fails_loudly_when_the_version_source_is_missing(monkeypatch, tmp_path):
+    # What a build that forgot to bundle pyproject.toml would do (the file is the engine's
+    # `project_file()`): the first menu frame raises instead of showing a wrong number.
+    monkeypatch.setattr(
+        "pygamine.assets.version.project_file", lambda: tmp_path / "pyproject.toml"
+    )
+    game = started_game()
+    game.open_panel("menu")
+
+    with pytest.raises(RuntimeError, match="pyproject.toml"):
+        game.draw()
 
 
 @pytest.mark.parametrize("panel", MENU_PANELS)

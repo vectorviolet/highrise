@@ -13,7 +13,7 @@ import pygame
 
 from app.game_persistence import GamePersistenceMixin, GameSettings
 from pygamine import SaveStore
-from pygamine.util.localization import DEFAULT_LANGUAGE
+from pygamine.util.localization import DEFAULT_LANGUAGE, tr
 from pygamine import web
 from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES
 from util.web import storage_available
@@ -52,8 +52,11 @@ class WebPersistenceMixin(GamePersistenceMixin):
     _autosave_due: int | None = None
     _autosave_check_at: int | None = None
     _last_saved: dict | None = None
-    _storage_notice_key = ""  # the storage notice last asked for ("" for none)
-    _storage_notice_due = False  # it is waiting to be shown
+    _storage_current = ""  # the storage warning on screen now ("" for none)
+    _storage_queue: tuple[
+        str, ...
+    ] = ()  # warnings waiting for the one on screen to end
+    _storage_told: frozenset[str] = frozenset()  # shown since they began to apply
     web_storage_ok = (
         True  # False when the browser blocks localStorage (nothing survives a reload)
     )
@@ -92,28 +95,47 @@ class WebPersistenceMixin(GamePersistenceMixin):
         self._show_storage_notice()
 
     def _show_storage_notice(self, unsaved: bool = False) -> None:
-        """One notice for everything the player should know about storage: an unreadable save
-        that is kept, and progress that will not survive a reload (`unsaved`: a refused write)."""
+        """Works out which storage warnings apply: progress that will not survive a reload
+        (`unsaved`: a refused write) and an unreadable save that is kept. The notice slot shows
+        one message at a time and the two never fit its two lines together, so they show one
+        after the other, the worse news first. A warning already shown is not shown again while
+        it keeps applying (a save that keeps failing must not restart it), and when none applies
+        any more, the one on screen is hidden."""
+        keys = []
         if unsaved or not self.web_storage_ok:
-            key = "storage.unavailable"  # the worse news wins the notice slot
-        elif self.web_save_invalid:
-            key = "storage.invalid_save"
-        else:
-            key = ""
-        # A save that keeps failing must not restart the notice every time it is tried.
-        if key != self._storage_notice_key:
-            self._storage_notice_key = key
-            self._storage_notice_due = bool(key)
+            keys.append("storage.unavailable")
+        if self.web_save_invalid:
+            keys.append("storage.invalid_save")
+        self._storage_told &= frozenset(
+            keys
+        )  # one that stopped applying is news again if it returns
+        self._storage_queue = tuple(k for k in keys if k not in self._storage_told)
+        if not keys and self._storage_current:
+            self._hide_storage_notice()
+
+    def _hide_storage_notice(self) -> None:
+        """Takes our message off the slot, unless something else replaced it already."""
+        slot = self.notice_slot
+        if slot.owner is self.notice and slot.text == tr(self._storage_current):
+            slot.show("", self.notice, 0, 0)  # no hold, no fade: gone at once
+        self._storage_current = ""
 
     def show_storage_notice_if_due(self) -> None:
-        """Called every frame: shows the storage notice (bottom center, the shared slot) once
-        after it changed. Not at the change itself, because the engine's private-window notice
-        is shown at the first frame and the newest message wins: this one must come after it."""
-        if self._storage_notice_due:
-            self._storage_notice_due = False
-            self.notice.show(
-                self._storage_notice_key, _STORAGE_NOTICE_TEXT[self._storage_notice_key]
-            )
+        """Called every frame: shows the next waiting storage warning (bottom center, the shared
+        slot) once the one before it has ended. Not at the change itself, because the engine's
+        private-window notice is shown at the first frame and the newest message wins: this one
+        must come after it."""
+        slot = self.notice_slot
+        if self._storage_current and (
+            slot.owner is not self.notice or slot.opacity() == 0
+        ):
+            self._storage_current = ""  # it ran out, or something newer replaced it
+        if self._storage_queue and not self._storage_current:
+            key = self._storage_queue[0]
+            self._storage_queue = self._storage_queue[1:]
+            self._storage_told |= {key}
+            self._storage_current = key
+            self.notice.show(key, _STORAGE_NOTICE_TEXT[key])
 
     def load_settings(self) -> GameSettings:
         if not web.is_web():
