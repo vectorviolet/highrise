@@ -13,11 +13,18 @@ import pygame
 
 from app.game_persistence import GamePersistenceMixin, GameSettings
 from pygamine import SaveStore
-from pygamine.util.localization import DEFAULT_LANGUAGE, tr
+from pygamine.util.localization import DEFAULT_LANGUAGE
+from pygamine import web
 from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES
-from util import web
+from util.web import storage_available
 
 logger = logging.getLogger(__name__)
+
+# The English text a storage notice falls back to (the language files have the real ones).
+_STORAGE_NOTICE_TEXT = {
+    "storage.unavailable": "Browser storage is unavailable. Progress will be lost when you reload or close this tab.",
+    "storage.invalid_save": "Saved progress could not be loaded and has been kept. Choose New Game to replace it.",
+}
 
 # How long after a board change the save waits, so a burst of changes is one write.
 AUTOSAVE_DELAY_MS = 2000
@@ -45,6 +52,8 @@ class WebPersistenceMixin(GamePersistenceMixin):
     _autosave_due: int | None = None
     _autosave_check_at: int | None = None
     _last_saved: dict | None = None
+    _storage_notice_key = ""  # the storage notice last asked for ("" for none)
+    _storage_notice_due = False  # it is waiting to be shown
     web_storage_ok = (
         True  # False when the browser blocks localStorage (nothing survives a reload)
     )
@@ -56,7 +65,7 @@ class WebPersistenceMixin(GamePersistenceMixin):
         if not hasattr(self, "web_save"):
             self.web_settings = SaveStore("highrise-settings")
             self.web_save = SaveStore("highrise-save")
-            self.web_storage_ok = web.storage_available()
+            self.web_storage_ok = storage_available()
             self._web_settings_data = (
                 self.web_settings.load()
             )  # read once, kept current
@@ -85,10 +94,26 @@ class WebPersistenceMixin(GamePersistenceMixin):
     def _show_storage_notice(self, unsaved: bool = False) -> None:
         """One notice for everything the player should know about storage: an unreadable save
         that is kept, and progress that will not survive a reload (`unsaved`: a refused write)."""
-        keys = ["storage.invalid_save"] if self.web_save_invalid else []
         if unsaved or not self.web_storage_ok:
-            keys.append("storage.unavailable")
-        web.show_notice("\n".join(tr(key) for key in keys))
+            key = "storage.unavailable"  # the worse news wins the notice slot
+        elif self.web_save_invalid:
+            key = "storage.invalid_save"
+        else:
+            key = ""
+        # A save that keeps failing must not restart the notice every time it is tried.
+        if key != self._storage_notice_key:
+            self._storage_notice_key = key
+            self._storage_notice_due = bool(key)
+
+    def show_storage_notice_if_due(self) -> None:
+        """Called every frame: shows the storage notice (bottom center, the shared slot) once
+        after it changed. Not at the change itself, because the engine's private-window notice
+        is shown at the first frame and the newest message wins: this one must come after it."""
+        if self._storage_notice_due:
+            self._storage_notice_due = False
+            self.notice.show(
+                self._storage_notice_key, _STORAGE_NOTICE_TEXT[self._storage_notice_key]
+            )
 
     def load_settings(self) -> GameSettings:
         if not web.is_web():
@@ -101,6 +126,7 @@ class WebPersistenceMixin(GamePersistenceMixin):
             False,
             scale if scale in UI_SCALES else DEFAULT_UI_SCALE,
             _number(data.get("master_volume"), 1.0),
+            data.get("version_label") is not False,
         )
 
     def save_language(self, language: str) -> None:
@@ -112,6 +138,14 @@ class WebPersistenceMixin(GamePersistenceMixin):
     def save_skip_intro(self, skip_intro: bool) -> None:
         if not web.is_web():
             super().save_skip_intro(skip_intro)
+
+    def save_version_label(self, version_label: bool) -> None:
+        if web.is_web():
+            self._web_settings_data = self.web_settings.update(
+                version_label=version_label
+            )
+        else:
+            super().save_version_label(version_label)
 
     def save_ui_scale(self, ui_scale: int) -> None:
         if web.is_web():

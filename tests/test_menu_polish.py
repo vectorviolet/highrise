@@ -121,14 +121,16 @@ def test_a_new_button_must_be_added_to_the_color_table():
     assert unlisted == set()
 
 
-def test_no_object_template_extends_another_template():
-    # pygamine resolves `extends` one level only (pygamine #46), which dropped the
-    # hover image and nine_slice of the red and green buttons.
-    config = yaml.safe_load(PANELS_YAML.read_text(encoding="utf-8"))
+def test_red_and_green_buttons_extend_the_blue_one():
+    # One template chain (pygamine #46, fixed): they only change the face, and the hover
+    # image and nine_slice come from menu_btn.
+    templates = yaml.safe_load(PANELS_YAML.read_text(encoding="utf-8"))[
+        "object_templates"
+    ]
 
-    extending = [n for n, t in config["object_templates"].items() if "extends" in t]
-
-    assert extending == []
+    for name in ("menu_btn_red", "menu_btn_green"):
+        assert templates[name].keys() == {"extends", "asset"}
+        assert templates[name]["extends"] == "menu_btn"
 
 
 def test_every_colored_menu_button_has_a_hover_image():

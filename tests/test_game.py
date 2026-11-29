@@ -24,7 +24,7 @@ from gameplay.buildings.building import AGES, Building, Buildings
 from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
-from pygamine import TextObject, Transform
+from pygamine import TextObject, Transform, VersionLabel
 from pygamine.util.localization import localization
 from ui.dust_effect import DustBursts, DustConfig
 from ui.floating_text import FloatingTextConfig, FloatingTexts
@@ -137,6 +137,7 @@ def make_panels() -> FakePanelManager:
                 "window_size_entry_text": FakeText(),
                 "window_mode_entry_text": FakeText(),
                 "ui_scale_entry_text": FakeText(),
+                "version_label_entry_text": FakeText(),
             },
             "game_settings": {
                 "language_entry_text": FakeText(),
@@ -192,6 +193,8 @@ def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     game.update_button_texts = Spy()
     game.skip_intro = False
     game.ui_scale = DEFAULT_UI_SCALE
+    game.version_label = VersionLabel()
+    game.money_font_path = str(assets.font_path("titillium_black"))
     # pygamine 0.29.0 owns the display stack in Application.display; Game
     # forwards display_surface, window_mode and resolution to it.
     game.display = SimpleNamespace(

@@ -32,17 +32,12 @@ object_templates:
     position: [CENTER, CENTER]
   # Button colors (issue #63): red leaves/cancels/destroys, green is the main
   # "go" action, blue is everything else. tests/test_menu_polish.py lists them.
-  # They repeat menu_btn's hover and nine_slice instead of extending it:
-  # pygamine resolves `extends` one level only (pygamine #46), so a template
-  # extending a template loses the grandparent's keys.
   menu_btn_red:
+    extends: menu_btn
     asset: red_button
-    hover: yellow_button
-    nine_slice: 20
   menu_btn_green:
+    extends: menu_btn
     asset: green_button
-    hover: yellow_button
-    nine_slice: 20
   title_btn:
     asset: blue_button
   title_btn_text:
@@ -341,7 +336,7 @@ panels:
   display_settings:
     objects:
       display_settings_title:
-        position: [740, 275]
+        position: [740, 235]
         size: [440, 70]
         asset: blue_button
       display_settings_title_text:
@@ -353,23 +348,23 @@ panels:
         color: white
         position: [CENTER, CENTER]
       display_settings_panel:
-        position: [740, 335]
-        size: [440, 470]
+        position: [740, 295]
+        size: [440, 555]
         extends: menu_panel
 
       window_mode_text:
         extends: settings_text
-        position: [CENTER, 360]
+        position: [CENTER, 320]
         text_key: display_settings.window_mode
       window_mode_minus_button:
         extends: volume_button
-        position: [840, 405]
+        position: [840, 365]
       window_mode_plus_button:
         extends: volume_button
-        position: [1054, 405]
+        position: [1054, 365]
       window_mode_entry:
         extends: volume_entry
-        position: [885, 405]
+        position: [885, 365]
       window_mode_entry_text:
         extends: volume_entry_text
         parent: window_mode_entry
@@ -377,24 +372,24 @@ panels:
         text: ""
       window_mode_minus_icon:
         extends: minus_icon_template
-        position: [850, 415]
+        position: [850, 375]
       window_mode_plus_icon:
         extends: plus_icon_template
-        position: [1064, 415]
+        position: [1064, 375]
 
       window_size_text:
         extends: settings_text
-        position: [CENTER, 445]
+        position: [CENTER, 405]
         text_key: display_settings.window_size
       window_size_minus_button:
         extends: volume_button
-        position: [840, 490]
+        position: [840, 450]
       window_size_plus_button:
         extends: volume_button
-        position: [1054, 490]
+        position: [1054, 450]
       window_size_entry:
         extends: volume_entry
-        position: [885, 490]
+        position: [885, 450]
       window_size_entry_text:
         extends: volume_entry_text
         parent: window_size_entry
@@ -402,24 +397,24 @@ panels:
         text: ""
       window_size_minus_icon:
         extends: minus_icon_template
-        position: [850, 500]
+        position: [850, 460]
       window_size_plus_icon:
         extends: plus_icon_template
-        position: [1064, 500]
+        position: [1064, 460]
 
       ui_scale_text:
         extends: settings_text
-        position: [CENTER, 530]
+        position: [CENTER, 490]
         text_key: display_settings.ui_scale
       ui_scale_minus_button:
         extends: volume_button
-        position: [840, 575]
+        position: [840, 535]
       ui_scale_plus_button:
         extends: volume_button
-        position: [1054, 575]
+        position: [1054, 535]
       ui_scale_entry:
         extends: volume_entry
-        position: [885, 575]
+        position: [885, 535]
       ui_scale_entry_text:
         extends: volume_entry_text
         parent: ui_scale_entry
@@ -427,24 +422,49 @@ panels:
         text: ""
       ui_scale_minus_icon:
         extends: minus_icon_template
-        position: [850, 585]
+        position: [850, 545]
       ui_scale_plus_icon:
         extends: plus_icon_template
-        position: [1064, 585]
+        position: [1064, 545]
+
+      version_label_text:
+        extends: settings_text
+        position: [CENTER, 575]
+        text_key: display_settings.version_label
+      version_label_minus_button:
+        extends: volume_button
+        position: [840, 620]
+      version_label_plus_button:
+        extends: volume_button
+        position: [1054, 620]
+      version_label_entry:
+        extends: volume_entry
+        position: [885, 620]
+      version_label_entry_text:
+        extends: volume_entry_text
+        parent: version_label_entry
+        font_size: 18
+        text: ""
+      version_label_minus_icon:
+        extends: minus_icon_template
+        position: [850, 630]
+      version_label_plus_icon:
+        extends: plus_icon_template
+        position: [1064, 630]
       ui_scale_reset_button:
         extends: menu_btn
         nine_slice: 12  # the 20px border of a menu button needs 40px of height at 80%
         size: [315, 44]
-        position: [CENTER, 635]
+        position: [CENTER, 680]
       ui_scale_reset_button_text:
         extends: menu_btn_text
         parent: ui_scale_reset_button
         font_size: 22
-        text_key: display_settings.reset_ui_scale
+        text_key: display_settings.reset_ui
 
       display_back_button:
         extends: go_back_btn
-        position: [CENTER, 715]
+        position: [CENTER, 760]
       display_back_button_text:
         extends: go_back_btn_text
         parent: display_back_button

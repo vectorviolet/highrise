@@ -35,7 +35,8 @@ display_settings:
   window_mode: "PENCERE MODU"
   window_size: "PENCERE BOYUTU"
   ui_scale: "ARAYÜZ ÖLÇEĞİ"
-  reset_ui_scale: "ÖLÇEĞİ SIFIRLA"
+  version_label: "SÜRÜMÜ GÖSTER"
+  reset_ui: "ARAYÜZÜ SIFIRLA"
   modes:
     fullscreen: "TAM EKRAN"
     borderless: "ÇERÇEVESİZ"
@@ -88,6 +89,15 @@ credits:
   music: "Müzik"
   fonts: "Yazı tipleri"
   built_with: "Kullanılan araçlar"
+
+# Motorun F11 etiketi ve tarayıcıdaki gizli pencere bildirimi (pygamine ModeLabel ve Notice).
+window_mode:
+  fullscreen: "Tam ekran"
+  windowed: "Pencereli"
+  borderless: "Çerçevesiz"
+
+notice:
+  private_window: "İlerleme bu tarayıcıya kaydedilir. Gizli pencereler bunu saklamaz."
 
 storage:
   invalid_save: "Kayıtlı ilerleme yüklenemedi ve korundu. Değiştirmek için Yeni Oyun'u seç."

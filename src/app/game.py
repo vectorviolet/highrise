@@ -23,6 +23,7 @@ from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
 from pygamine import ALPHA_BLIT
+from pygamine import web
 from pygamine import Application
 from pygamine import clamp01
 from pygamine import AssetManager
@@ -40,6 +41,7 @@ from pygamine import (
     make_text_factory,
 )
 from pygamine import MenuController
+from pygamine import VersionLabelStyle
 from pygamine.util.localization import DEFAULT_LANGUAGE, localization, tr
 from ui.button_text import make_button_text_factory
 from ui.cash_display import apply_cash_display
@@ -51,7 +53,6 @@ from ui.odometer import Odometer
 from ui.task_list import TaskRow, render_task_list
 from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES, step_ui_scale
 from util.paths import LANG_FOLDER, resource_path
-from util import web
 
 if TYPE_CHECKING:
     from pygamine import Database
@@ -175,7 +176,9 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
     _task_list_key: tuple | None = None
     _task_list_surface: pygame.Surface | None = None
     _web_elapsed_ms = 0.0
-    _web_fullscreen: bool | None = None
+    _shown_fullscreen: bool | None = (
+        None  # what the DISPLAY page's window mode text shows
+    )
 
     @staticmethod
     def _make_database() -> "Database":
@@ -617,6 +620,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if web.is_web():
             self._update_web_motion()
             self.autosave_if_due()
+            self.show_storage_notice_if_due()
         self.floating_texts.update(pygame.time.get_ticks())
         self.sell_effect.update(pygame.time.get_ticks())
         self._close_stale_info_panel()
@@ -654,9 +658,9 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             self._motion_step()
         # Ask the page only while the label is on screen: every query crosses into JavaScript.
         if self.panel_manager.current_panel == "display_settings":
-            fullscreen = web.is_fullscreen()
-            if fullscreen != self._web_fullscreen:
-                self._web_fullscreen = fullscreen
+            fullscreen = self.window_mode == "fullscreen"
+            if fullscreen != self._shown_fullscreen:
+                self._shown_fullscreen = fullscreen
                 self.set_window_mode_label()
 
     def _update_tasks(self) -> None:
@@ -729,6 +733,10 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             )
             self._draw_task_list()
         self.cloud_animation.draw(self.window)
+        if self.panel_manager.current_panel != "game":
+            # Every menu page, never the board. Before the notice slot, which Application
+            # draws last.
+            self.version_label.draw(self.window)
         super().draw()
 
     def _task_rows(self) -> list[TaskRow]:
@@ -994,6 +1002,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.set_language_label()
         self.set_skip_intro_label()
         self.set_ui_scale_label()
+        self.set_version_label_text()
 
     def has_save_data(self) -> bool:
         if web.is_web():
@@ -1033,18 +1042,16 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if web.is_web():
             panel = self.panel_manager["display_settings"]
             panel["window_mode_text"].set_text(tr("display_settings.modes.fullscreen"))
-            key = "common.enabled" if web.is_fullscreen() else "common.disabled"
+            key = (
+                "common.enabled"
+                if self.window_mode == "fullscreen"
+                else "common.disabled"
+            )
             panel["window_mode_entry_text"].set_text(tr(key))
             return
         self.panel_manager["display_settings"]["window_mode_entry_text"].set_text(
             tr(WINDOW_MODE_KEYS[self._window_mode])
         )
-
-    def cycle_window_mode(self, step: int = 1) -> None:
-        if web.is_web():
-            web.toggle_fullscreen()
-        else:
-            super().cycle_window_mode(step)
 
     def _play_buttons(self) -> list:
         """The play menu's buttons that are shown (a hidden Continue is out of the keyboard
@@ -1095,6 +1102,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             return
         self.save_ui_scale(ui_scale)
         self.ui_scale = ui_scale
+        self.version_label.ui_scale = ui_scale / 100
         self.rebuild_panels()
 
     def step_ui_scale(self, delta: int) -> None:
@@ -1112,6 +1120,10 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.skip_intro = settings.skip_intro
         self.ui_scale = settings.ui_scale
         self.audio.set_master_volume(settings.master_volume)
+        # The label uses the game's font and follows its UI scale (see set_ui_scale).
+        self.version_label.style = VersionLabelStyle(font_file=self.money_font_path)
+        self.version_label.ui_scale = self.ui_scale / 100
+        self.version_label.enabled = settings.version_label
 
     def change_language(self, code: str) -> None:
         """Saves and applies a language at once, with no restart."""
@@ -1129,6 +1141,18 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.save_skip_intro(skip_intro)
         self.skip_intro = skip_intro
         self.set_skip_intro_label()
+
+    def set_version_label(self, enabled: bool) -> None:
+        """Saves and applies the version label's switch at once."""
+        self.save_version_label(enabled)
+        self.version_label.enabled = enabled
+        self.set_version_label_text()
+
+    def set_version_label_text(self) -> None:
+        key = "common.enabled" if self.version_label.enabled else "common.disabled"
+        self.panel_manager["display_settings"]["version_label_entry_text"].set_text(
+            tr(key)
+        )
 
     def set_language_label(self) -> None:
         self.panel_manager["game_settings"]["language_entry_text"].set_text(
@@ -1159,6 +1183,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.set_music_label(self.audio.music_volume())
         self.set_sfx_label(self.audio.sfx_volume())
         self.set_ui_scale_label()
+        self.set_version_label_text()
         self.set_window_mode_label()
         self.set_language_label()
         self.set_skip_intro_label()

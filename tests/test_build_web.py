@@ -40,6 +40,11 @@ def test_stage_has_the_entry_point_as_main_py(staged):
     assert (staged / "main.py").read_bytes() == real.read_bytes()
 
 
+def test_stage_has_pyproject_next_to_main_py_for_the_version_label(staged):
+    real = SCRIPT.parent.parent / "pyproject.toml"
+    assert (staged / "pyproject.toml").read_bytes() == real.read_bytes()
+
+
 def test_stage_has_the_game_engine_config_and_assets(staged):
     assert (staged / "src" / "app" / "game.py").is_file()
     assert (staged / "src" / "pygamine" / "pygamine" / "__init__.py").is_file()
@@ -54,7 +59,13 @@ def test_stage_has_the_game_engine_config_and_assets(staged):
 def test_stage_leaves_out_everything_the_browser_never_uses(staged):
     files = _files(staged)
     top = {f.split("/")[0] for f in files}
-    assert top == {"main.py", "src", "config", "assets"}  # no tests, saves, .git
+    assert top == {
+        "main.py",
+        "pyproject.toml",
+        "src",
+        "config",
+        "assets",
+    }  # no tests, saves, .git
     assert not any(f.startswith("src/pygamine/") and "/tests/" in f for f in files)
     assert not any("__pycache__" in f or f.endswith(".pyc") for f in files)
     assert "assets/maps/tiled_project.tiled-project" not in files
@@ -81,6 +92,7 @@ def _fake_root(build_web, tmp_path, skip=None):
         build_web.ENTRY_POINT_REL,
         build_web.TEMPLATE_REL,
         build_web.LOGO_REL,
+        build_web.VERSION_SOURCE_REL,
     ):
         if rel != skip:
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -124,7 +136,9 @@ def test_stage_stops_with_a_clear_message_without_the_submodule(build_web, tmp_p
         build_web.stage(tmp_path / "out", root=root)
 
 
-@pytest.mark.parametrize("name", ["ENTRY_POINT_REL", "TEMPLATE_REL", "LOGO_REL"])
+@pytest.mark.parametrize(
+    "name", ["ENTRY_POINT_REL", "TEMPLATE_REL", "LOGO_REL", "VERSION_SOURCE_REL"]
+)
 def test_stage_stops_early_when_a_web_file_is_missing(build_web, tmp_path, name):
     missing = getattr(build_web, name)
     root = _fake_root(build_web, tmp_path, skip=missing)

@@ -54,6 +54,9 @@ def boot_game() -> None:
     game.add_objects()
     game._reset_session_ui()
     game.open_panel("menu")
+    # The version label is on by default and draws on every menu page below: a build that
+    # forgot to bundle pyproject.toml raises here (pygamine's game_version()).
+    assert game.version_label.enabled, "the version label is off by default"
 
     # Every panel in every language, the way a live switch leaves them.
     game.watch_language()

@@ -106,9 +106,11 @@ the music volume row.
 ## Browser runtime
 
 `web/main.py` starts `Game.run_async()`, which prepares the same board, settings
-and menus as desktop before entering the yielding engine loop. Browser-specific
-window operations live in `src/util/web.py`. The browser hides resolution and
-intro controls, uses a fullscreen toggle and opens a Thanks for playing page on Exit.
+and menus as desktop before entering the yielding engine loop. The generic browser
+operations (fullscreen, opening a tab) are pygamine's `pygamine.web`; `src/util/web.py` keeps only
+Highrise's own `storage_available` probe. The browser hides resolution and
+intro controls, F11 and the window mode row ask the browser for fullscreen (pygamine does it, and
+shows the mode label) and Exit opens a Thanks for playing page on Exit.
 
 `WebPersistenceMixin` delegates to the existing SQLite mixin on desktop and uses
 Highrise-specific JSON stores in localStorage, through the engine's public `SaveStore`,
