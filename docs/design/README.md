@@ -19,6 +19,6 @@ Master art that is not loaded by the game at runtime. Same layout as chokepoint.
 **Provenance:** the icon (all sizes), the cover, the banner and the key arts are the only
 AI-generated graphics: the owner generated them with OpenAI Codex (image generation), post-processed
 the icon with a NumPy script and the cover and banner with `scripts/make_cover.py`, and approved
-shipping them. Not CC0. The earlier cover was made with Gemini ("nano banana"); the Codex cover
+shipping them. They are MIT-licensed, like the code. The earlier cover was made with Gemini ("nano banana"); the Codex cover
 replaces it. See [the icon devlog entry](../devlog/2026-11-11-game-icon.md) and
 [the cover and banner entry](../devlog/2026-11-11-cover-and-banner.md).
