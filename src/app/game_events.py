@@ -2,8 +2,8 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
+from pygamine import web
 from ui.ui_scale import DEFAULT_UI_SCALE
-from util import web
 
 # Game-panel keys that move every building one step (KEYUP).
 MOVE_KEYS = {
@@ -109,6 +109,8 @@ class GameEventsMixin:
             ("window_size_plus_button", self._step_resolution, 1),
             ("ui_scale_minus_button", self.step_ui_scale, -1),
             ("ui_scale_plus_button", self.step_ui_scale, 1),
+            ("version_label_minus_button", self._toggle_version_label, -1),
+            ("version_label_plus_button", self._toggle_version_label, 1),
         )
         for button_name, step, delta in steppers:
             if self._clicked(panel[button_name], event):
@@ -116,6 +118,7 @@ class GameEventsMixin:
                 return
         if self._activate(panel["ui_scale_reset_button"], event):
             self.set_ui_scale(DEFAULT_UI_SCALE)
+            self.set_version_label(True)
         elif self._activate(panel["display_back_button"], event):
             self.open_panel("settings")
 
@@ -127,6 +130,9 @@ class GameEventsMixin:
     def _step_resolution(self, delta: int) -> None:
         self.cycle_resolution(delta)
         self.set_window_size_label()
+
+    def _toggle_version_label(self, _delta: int) -> None:
+        self.set_version_label(not self.version_label.enabled)
 
     def _toggle_skip_intro(self, _delta: int) -> None:
         self.set_skip_intro(not self.skip_intro)

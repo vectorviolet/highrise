@@ -7,14 +7,22 @@ import platform
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 from unittest.mock import Mock
 
 import pygame
 import pytest
+import yaml
 
 from app.game import WEB_FPS, Game
-from app.web_persistence import AUTOSAVE_DELAY_MS, AUTOSAVE_INTERVAL_MS
+from app.web_persistence import (
+    _STORAGE_NOTICE_TEXT,
+    AUTOSAVE_DELAY_MS,
+    AUTOSAVE_INTERVAL_MS,
+    STORAGE_NOTICE_REPEAT_MS,
+)
 from pygamine import Application
+from pygamine.util.localization import tr
 
 
 def boot():
@@ -45,10 +53,8 @@ def test_browser_boot_does_not_import_sqlite_or_construct_splash(browser):
         )
         platform.window = SimpleNamespace(
             localStorage=storage,
-            document=SimpleNamespace(
-                fullscreenElement=None,
-                getElementById=lambda name: SimpleNamespace(textContent=""),
-            ),
+            document=SimpleNamespace(fullscreenElement=None),
+            eval=lambda script: None,
         )
         sys.platform = "emscripten"
         game = Game()
@@ -202,33 +208,67 @@ def test_thanks_clears_old_frame_pixels(browser):
     assert game.window.get_at((0, 0)) == pygame.Color("yellow")
 
 
-def test_f11_uses_browser_fullscreen(browser):
-    game = boot()
+def press_f11(game):
     game._handle_core_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F11))
-    browser.document.documentElement.requestFullscreen.assert_called_once()
-    browser.document.fullscreenElement = object()
-    game.cycle_window_mode()
-    browser.document.exitFullscreen.assert_called_once()
 
 
-def test_fullscreen_label_follows_delayed_browser_transition_and_native_escape(browser):
+def test_f11_asks_the_browser_for_fullscreen_and_labels_the_mode_once_it_is_in(browser):
+    game = boot()
+    press_f11(game)
+    assert browser.fullscreen_requests == [True]
+    assert game.notice_slot.text == ""  # the browser has not answered yet
+    browser.settle()
+    game.update()
+    game._poll_web_fullscreen()  # the engine's per-frame poll
+    assert game.notice_slot.text == tr("window_mode.fullscreen")
+    press_f11(game)
+    assert browser.fullscreen_requests == [True, False]
+
+
+def test_a_refused_fullscreen_request_shows_no_label(browser):
+    game = boot()
+    press_f11(game)
+    browser.reject()
+    game._poll_web_fullscreen()
+    assert game.notice_slot.text == ""
+    assert game.window_mode == "windowed"
+
+
+def test_the_display_page_shows_the_requested_fullscreen_state(browser):
     game = boot()
     game.open_panel("display_settings")
     game.clock = Mock(get_time=lambda: 0)
-    game.set_window_mode_label = Mock(wraps=game.set_window_mode_label)
+    entry = game.panel_manager["display_settings"]["window_mode_entry_text"]
     game.update()
-    game.set_window_mode_label.reset_mock()
+    assert entry.text == tr("common.disabled")
+    game.cycle_window_mode()  # the page's own window mode arrows
+    game.update()
+    assert entry.text == tr("common.enabled")  # the request, before the browser answers
+    browser.reject()
+    game._poll_web_fullscreen()
+    game.update()
+    assert entry.text == tr("common.disabled")
+
+
+def test_leaving_fullscreen_with_the_browsers_own_escape_updates_the_display_page(
+    browser,
+):
+    game = boot()
+    game.open_panel("display_settings")
+    game.clock = Mock(get_time=lambda: 0)
+    entry = game.panel_manager["display_settings"]["window_mode_entry_text"]
     game.cycle_window_mode()
+    browser.settle()
+    game._poll_web_fullscreen()  # the request is over: the browser's state counts
     game.update()
-    game.set_window_mode_label.assert_not_called()
-    browser.document.fullscreenElement = object()
+    assert entry.text == tr("common.enabled")
+
+    browser.document.fullscreenElement = None  # Esc: no request of ours is pending
+    browser.pygamineFullscreen.changed = True
     game.update()
-    game.set_window_mode_label.assert_called_once()
-    game.update()
-    game.set_window_mode_label.assert_called_once()
-    browser.document.fullscreenElement = None
-    game.update()
-    assert game.set_window_mode_label.call_count == 2
+
+    assert game.window_mode == "windowed"
+    assert entry.text == tr("common.disabled")
 
 
 def test_empty_expanded_board_can_continue_after_reload(browser):
@@ -295,7 +335,7 @@ def test_unreadable_save_is_kept_until_an_explicit_new_game(browser, raw, caplog
         restored = boot()
     assert "unreadable" in caplog.text
     assert restored.web_save_invalid
-    assert "could not be loaded" in browser.notice.textContent
+    game_notice(restored, "storage.invalid_save")
     assert not restored.buildings
     assert restored.has_save_data()
     restored.play()
@@ -400,9 +440,16 @@ def test_autosave_waits_for_a_merge_to_finish(browser, monkeypatch):
     assert [b["level"] for b in json.loads(stored(browser))["buildings"]] == [2]
 
 
-def test_refused_write_shows_one_notice_and_a_later_save_clears_it(
-    browser, monkeypatch
-):
+def game_notice(game, key):
+    """Runs a frame's update and asserts the shared slot shows the storage notice `key`."""
+    game.update()
+    assert game.notice_slot.text == tr(key)
+    assert game.notice_slot.owner is game.notice
+
+
+def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monkeypatch):
+    now = {"t": 10_000}
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
     game = boot()
     game.add_building(1, 1, 1, "left")
     game.save_game()
@@ -414,11 +461,104 @@ def test_refused_write_shows_one_notice_and_a_later_save_clears_it(
     game.player.money += 5
     game.save_game()
     assert stored(browser) == before
-    assert "Progress will be lost" in browser.notice.textContent
+    game_notice(game, "storage.unavailable")
+    shown = Mock(wraps=game.notice.show)
+    monkeypatch.setattr(game.notice, "show", shown)
+    now["t"] += STORAGE_NOTICE_REPEAT_MS - 1
+    game.save_game()  # still refused, but the player was told a moment ago
+    game.update()
+    shown.assert_not_called()
+    now["t"] += 1
+    game.save_game()  # still refused, and a minute has passed
+    game.update()
+    shown.assert_called_once_with(
+        "storage.unavailable", _STORAGE_NOTICE_TEXT["storage.unavailable"]
+    )
+    shown.reset_mock()
+    now["t"] += STORAGE_NOTICE_REPEAT_MS - 1
+    game.save_game()  # the minute counts from the last showing
+    game.update()
+    shown.assert_not_called()
+    monkeypatch.setattr(browser.localStorage, "setItem", original)
+    game.save_game()  # works: nothing applies any more
+    assert json.loads(stored(browser))["money"] == game.player.money
+    game.update()
+    now["t"] += STORAGE_NOTICE_REPEAT_MS
+    game.save_game()
+    game.update()
+    shown.assert_not_called()  # it stopped applying: nothing to repeat
+    assert game.notice_slot.opacity() == 0
+    monkeypatch.setattr(
+        browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
+    )
+    game.player.money += 1
+    game.save_game()  # a new failure is news again, at once
+    game.update()
+    shown.assert_called_once()
+
+
+def test_a_warning_on_screen_is_hidden_when_a_later_save_works(browser, monkeypatch):
+    game = boot()
+    original = browser.localStorage.setItem
+    monkeypatch.setattr(
+        browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
+    )
+    game.save_game()
+    game_notice(game, "storage.unavailable")
+
     monkeypatch.setattr(browser.localStorage, "setItem", original)
     game.save_game()
-    assert browser.notice.textContent == ""
-    assert json.loads(stored(browser))["money"] == game.player.money
+
+    assert game.notice_slot.text == ""
+    assert game.notice_slot.opacity() == 0
+
+
+def test_a_kept_unreadable_save_and_a_refused_write_show_one_after_the_other(
+    browser, monkeypatch
+):
+    now = {"t": 10_000}
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
+    path = boot().web_save.path.as_posix()
+    browser.localStorage.setItem(f"pygamine:{path}", "{broken")
+    game = boot()
+    game.web_storage_ok = False
+    game._show_storage_notice()
+
+    game_notice(game, "storage.unavailable")  # the worse news first
+    now["t"] += 1_000
+    game.update()
+    assert game.notice_slot.text == tr("storage.unavailable")  # still on screen
+    now["t"] += 10_000
+    game_notice(game, "storage.invalid_save")  # then the other, not lost
+    now["t"] += 10_000
+    game.update()
+    assert (
+        game.notice_slot.opacity() == 0
+    )  # and nothing is shown until a minute has passed
+    game._show_storage_notice()
+    game.update()
+    assert game.notice_slot.opacity() == 0
+    now["t"] += STORAGE_NOTICE_REPEAT_MS
+    game._show_storage_notice()  # both are due again, the worse news first
+    game_notice(game, "storage.unavailable")
+
+
+def test_the_english_fallbacks_of_the_storage_notices_equal_the_language_file():
+    english = yaml.safe_load(Path("config/lang/en.yaml").read_text(encoding="utf-8"))
+
+    assert set(_STORAGE_NOTICE_TEXT) == {
+        f"storage.{name}" for name in english["storage"]
+    }
+    for key, text in _STORAGE_NOTICE_TEXT.items():
+        assert text == english["storage"][key.split(".")[1]]
+
+
+def test_the_storage_notice_comes_after_the_engines_private_window_notice(browser):
+    game = boot()
+    game.web_storage_ok = False
+    game._show_storage_notice()
+    game.notice.show("notice.private_window", "engine")  # the first frame's notice
+    game_notice(game, "storage.unavailable")  # the newest message wins
 
 
 def test_idle_income_is_saved_by_the_periodic_check(browser, monkeypatch):
@@ -461,16 +601,18 @@ def test_blocked_storage_shows_the_notice_even_though_saving_seems_to_work(
     class Blocked:
         document = browser.document
 
+        def eval(self, script):
+            pass
+
         @property
         def localStorage(self):  # noqa: N802
             raise RuntimeError("SecurityError")
 
     monkeypatch.setattr(platform, "window", Blocked())
     game = boot()
-    assert "Progress will be lost" in browser.notice.textContent
+    game_notice(game, "storage.unavailable")
     game.save_game()  # SaveStore keeps it in memory: the read-back matches
     assert game.web_save.load()["money"] == game.player.money
-    assert "Progress will be lost" in browser.notice.textContent
 
 
 def test_a_new_game_does_not_read_the_stored_settings_again(browser, monkeypatch):

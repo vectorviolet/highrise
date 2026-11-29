@@ -130,6 +130,8 @@ def make_panels() -> FakePanelManager:
                 "window_size_plus_button": FakeButton(),
                 "ui_scale_minus_button": FakeButton(),
                 "ui_scale_plus_button": FakeButton(),
+                "version_label_minus_button": FakeButton(),
+                "version_label_plus_button": FakeButton(),
                 "ui_scale_reset_button": FakeButton(),
                 "display_back_button": FakeButton(),
             },
@@ -205,6 +207,10 @@ class FakeGame(GameEventsMixin):
         self.calls: list = []
         self.autosaves = 0
         self.skip_intro = False
+        self.version_label = SimpleNamespace(enabled=True)
+
+    def set_version_label(self, value):
+        self.calls.append(("set_version_label", value))
 
     def show_gain(self, building, amount):
         self.calls.append(("show_gain", building, amount))
@@ -851,6 +857,8 @@ def test_display_settings_exact_calls_per_button():
         ],
         "ui_scale_minus_button": [("step_ui_scale", -1)],
         "ui_scale_plus_button": [("step_ui_scale", 1)],
+        "version_label_minus_button": [("set_version_label", False)],
+        "version_label_plus_button": [("set_version_label", False)],
     }
     for name, expected in cases.items():
         game = FakeGame()
@@ -867,7 +875,10 @@ def test_display_settings_reset_button_restores_the_default_ui_scale():
 
     game.handle_display_settings_events(click_up())
 
-    assert game.calls == [("set_ui_scale", DEFAULT_UI_SCALE)]
+    assert game.calls == [
+        ("set_ui_scale", DEFAULT_UI_SCALE),
+        ("set_version_label", True),
+    ]
     assert game.audio.played == [game.click_sound_path]
 
 

@@ -1,18 +1,11 @@
-"""The browser side of the web build (pygbag, `sys.platform == "emscripten"`).
+"""The browser bits that are the game's own (pygbag, `sys.platform == "emscripten"`).
 
-Everything that touches the browser lives here, so the game asks `is_web()` and
-calls these functions, and tests replace them (or pygbag's `platform.window`)
-with fakes. On desktop none of them is ever called.
+The generic helpers (`is_web`, fullscreen, opening a tab) are pygamine's `pygamine.web`.
+Only what is specific to Highrise is here, so tests replace pygbag's `platform.window` with
+a fake. On desktop it is never called.
 """
 
-import sys
 from typing import Any
-
-
-def is_web() -> bool:
-    """True in the browser build. Read at call time (not import time) so a test
-    can pretend to be the browser by patching `sys.platform`."""
-    return sys.platform == "emscripten"
 
 
 def _window() -> Any:
@@ -21,27 +14,6 @@ def _window() -> Any:
 
     # pygbag's platform module adds `window`; the standard library's has none.
     return platform.window  # type: ignore[attr-defined]
-
-
-def open_in_new_tab(url: str) -> None:
-    """Opens `url` in a new browser tab. Needs a click or key press (a button
-    press is one), or the browser's pop-up blocker refuses."""
-    _window().open(url, "_blank")
-
-
-def is_fullscreen() -> bool:
-    """True while the page is in the browser's fullscreen mode."""
-    return _window().document.fullscreenElement is not None
-
-
-def toggle_fullscreen() -> None:
-    """Enters the browser's fullscreen mode, or leaves it. The browser only
-    allows this from a click or key press (a button press is one)."""
-    window = _window()
-    if window.document.fullscreenElement is not None:
-        window.document.exitFullscreen()
-    else:
-        window.document.documentElement.requestFullscreen()
 
 
 def storage_available() -> bool:
@@ -55,8 +27,3 @@ def storage_available() -> bool:
     except Exception:  # JS errors surface as arbitrary exception types
         return False
     return True
-
-
-def show_notice(message: str) -> None:
-    """Shows `message` in the page's notice box (web/template.tmpl); an empty one hides it."""
-    _window().document.getElementById("storage-notice").textContent = message

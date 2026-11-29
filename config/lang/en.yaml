@@ -38,7 +38,8 @@ display_settings:
   window_mode: "WINDOW MODE"
   window_size: "WINDOW SIZE"
   ui_scale: "UI SCALE"
-  reset_ui_scale: "RESET UI SCALE"
+  version_label: "VERSION LABEL"
+  reset_ui: "RESET UI"
   modes:
     fullscreen: "FULLSCREEN"
     borderless: "BORDERLESS"
@@ -93,6 +94,15 @@ credits:
   music: "Music"
   fonts: "Fonts"
   built_with: "Built with"
+
+# The engine's F11 label and the browser's private-window notice (pygamine's ModeLabel and Notice).
+window_mode:
+  fullscreen: "Fullscreen"
+  windowed: "Windowed"
+  borderless: "Borderless"
+
+notice:
+  private_window: "Progress is saved in this browser. Private windows don't keep it."
 
 storage:
   invalid_save: "Saved progress could not be loaded and has been kept. Choose New Game to replace it."

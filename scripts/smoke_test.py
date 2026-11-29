@@ -54,6 +54,12 @@ def boot_game() -> None:
     game.add_objects()
     game._reset_session_ui()
     game.open_panel("menu")
+    # The version label is on by default and draws on every menu page below, reading the
+    # version from pyproject.toml. From source that file is always there, so this does not
+    # catch a build that forgot to bundle it: the web stage's test, the spec's datas and a
+    # build of each package check that.
+    assert game.version_label.enabled, "the version label is off by default"
+    assert game.version_label.text.startswith("v"), game.version_label.text
 
     # Every panel in every language, the way a live switch leaves them.
     game.watch_language()

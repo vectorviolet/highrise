@@ -26,6 +26,8 @@ datas = [
     # Attribution and license texts travel with every build.
     (str(ROOT / "CREDITS.md"), "."),
     (str(ROOT / "LICENSE"), "."),
+    # The version label reads its version from here (pygamine's game_version()).
+    (str(ROOT / "pyproject.toml"), "."),
     # pygamine's shared splash (standard_splash_media), resolved next to the
     # pygamine package rather than the game's assets/
     (str(ROOT / "src" / "pygamine" / "pygamine" / "branding"), "pygamine/branding"),

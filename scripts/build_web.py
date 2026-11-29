@@ -43,6 +43,9 @@ ENTRY_POINT_REL = Path("web") / "main.py"
 TEMPLATE_REL = Path("web") / "template.tmpl"
 # The logo the template shows, copied to build/web/logo.png.
 LOGO_REL = Path("docs") / "design" / "cover.png"
+# The version label's source (pygamine's game_version() reads it from the working directory, which
+# is where main.py sits in the browser); pyproject.toml's `version` is the only copy.
+VERSION_SOURCE_REL = Path("pyproject.toml")
 TEMPLATE = ROOT / TEMPLATE_REL
 LOGO = ROOT / LOGO_REL
 ICON = ROOT / "assets" / "images" / "icon" / "icon_64.png"
@@ -93,6 +96,7 @@ def stage(dest: Path = STAGE_DIR, root: Path = ROOT) -> Path:
         (ENTRY_POINT_REL, "web entry point"),
         (TEMPLATE_REL, "web page template"),
         (LOGO_REL, "logo for the web page"),
+        (VERSION_SOURCE_REL, "version source for the version label"),
     ):
         if not (root / rel).is_file():
             raise SystemExit(f"Missing {what}: {root / rel}")
@@ -107,6 +111,7 @@ def stage(dest: Path = STAGE_DIR, root: Path = ROOT) -> Path:
     dest.mkdir(parents=True)
 
     shutil.copy2(entry, dest / "main.py")
+    shutil.copy2(root / VERSION_SOURCE_REL, dest / VERSION_SOURCE_REL.name)
     src = dest / "src"
     src.mkdir()
     for item in sorted((root / "src").iterdir()):

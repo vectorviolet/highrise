@@ -77,19 +77,71 @@ class FakeStorage:
         self.items.pop(key, None)
 
 
+class FakeDocument:
+    """The page's `document`: fullscreen, visibility and focus."""
+
+    def __init__(self):
+        self.fullscreenElement = None
+        self.documentElement = self
+        self.hidden = False
+        self.focused = True
+
+    def hasFocus(self):  # noqa: N802
+        return self.focused
+
+    def requestFullscreen(self):  # noqa: N802
+        self.fullscreenElement = object()
+
+    def exitFullscreen(self):  # noqa: N802
+        self.fullscreenElement = None
+
+
+class FakeWindow:
+    """pygbag's `platform.window`: a localStorage, a document, and the page scripts pygamine's
+    `pygamine.web` installs with `eval`. A fullscreen request is queued, as a real browser
+    answers later: `settle()` applies it, `reject()` refuses it."""
+
+    def __init__(self):
+        self.localStorage = FakeStorage()  # noqa: N815
+        self.document = FakeDocument()
+        self.open = Mock()
+        self.fullscreen_requests = []
+        self._queued = []
+
+    def eval(self, script):
+        if "pygamineFullscreen" in script and not hasattr(self, "pygamineFullscreen"):
+            self.pygamineFullscreen = SimpleNamespace(failed=False, changed=False)
+            self.pygamineSetFullscreen = self._set_fullscreen
+        if "pygamineFocus" in script and not hasattr(self, "pygamineFocus"):
+            self.pygamineFocus = SimpleNamespace(lost=False)
+
+    def _set_fullscreen(self, on):
+        self.pygamineFullscreen.failed = False
+        self.pygamineFullscreen.changed = False
+        self.fullscreen_requests.append(on)
+        if on != (self.document.fullscreenElement is not None):
+            self._queued.append(on)
+
+    def settle(self):
+        """The browser answers: every accepted request takes effect."""
+        for on in self._queued:
+            if on:
+                self.document.requestFullscreen()
+            else:
+                self.document.exitFullscreen()
+            self.pygamineFullscreen.changed = True
+        self._queued.clear()
+
+    def reject(self):
+        """The browser refuses the pending request."""
+        self._queued.clear()
+        self.pygamineFullscreen.failed = True
+
+
 @pytest.fixture
 def browser(monkeypatch):
     """The page (`platform.window`), with the process pretending to run in it."""
-    notice = SimpleNamespace(textContent="")
-    document = SimpleNamespace(
-        fullscreenElement=None,
-        exitFullscreen=Mock(),
-        documentElement=SimpleNamespace(requestFullscreen=Mock()),
-        getElementById=lambda name: notice,
-    )
-    window = SimpleNamespace(
-        localStorage=FakeStorage(), document=document, open=Mock(), notice=notice
-    )
+    window = FakeWindow()
     monkeypatch.setattr(platform, "window", window, raising=False)
     monkeypatch.setattr(sys, "platform", "emscripten")
     return window

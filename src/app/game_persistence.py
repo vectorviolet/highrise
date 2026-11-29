@@ -19,6 +19,7 @@ class GameSettings(NamedTuple):
     skip_intro: bool
     ui_scale: int
     master_volume: float
+    version_label: bool = True
 
 
 class GamePersistenceMixin:
@@ -82,7 +83,8 @@ class GamePersistenceMixin:
         self.database.execute_safely(
             "CREATE TABLE IF NOT EXISTS settings(language TEXT, skip_intro INTEGER, "
             f"ui_scale INTEGER NOT NULL DEFAULT {DEFAULT_UI_SCALE}, "
-            f"master_volume REAL NOT NULL DEFAULT {DEFAULT_MASTER_VOLUME})"
+            f"master_volume REAL NOT NULL DEFAULT {DEFAULT_MASTER_VOLUME}, "
+            "version_label INTEGER NOT NULL DEFAULT 1)"
         )
         columns = self.database.execute_safely("PRAGMA table_info(settings)", True)
         assert columns is not None
@@ -99,6 +101,11 @@ class GamePersistenceMixin:
                 "ALTER TABLE settings ADD COLUMN "
                 f"master_volume REAL NOT NULL DEFAULT {DEFAULT_MASTER_VOLUME}"
             )
+        if "version_label" not in names:
+            # Likewise for a table from before the version label (shown by default).
+            self.database.execute_safely(
+                "ALTER TABLE settings ADD COLUMN version_label INTEGER NOT NULL DEFAULT 1"
+            )
         self.database.execute_safely(
             "INSERT INTO settings(language, skip_intro) "
             "SELECT ?, 0 WHERE NOT EXISTS (SELECT 1 FROM settings)",
@@ -108,14 +115,22 @@ class GamePersistenceMixin:
     def load_settings(self) -> GameSettings:
         """The saved settings. Needs `init_database()` first."""
         rows = self.database.execute_safely(
-            "SELECT language, skip_intro, ui_scale, master_volume FROM settings", True
+            "SELECT language, skip_intro, ui_scale, master_volume, version_label "
+            "FROM settings",
+            True,
         )
         assert rows, "settings row missing: call init_database() first"
-        language, skip_intro, ui_scale, master_volume = rows[0]
+        language, skip_intro, ui_scale, master_volume, version_label = rows[0]
         if ui_scale not in UI_SCALES:
             ui_scale = DEFAULT_UI_SCALE  # a step removed since, or a hand-edited file
         # Not clamped here: GameAudio.set_master_volume clamps what it gets.
-        return GameSettings(language, bool(skip_intro), ui_scale, float(master_volume))
+        return GameSettings(
+            language,
+            bool(skip_intro),
+            ui_scale,
+            float(master_volume),
+            bool(version_label),
+        )
 
     def save_language(self, language: str) -> None:
         self.database.execute_safely(
@@ -130,6 +145,11 @@ class GamePersistenceMixin:
     def save_ui_scale(self, ui_scale: int) -> None:
         self.database.execute_safely(
             "UPDATE settings SET ui_scale=?", params=(ui_scale,)
+        )
+
+    def save_version_label(self, version_label: bool) -> None:
+        self.database.execute_safely(
+            "UPDATE settings SET version_label=?", params=(int(version_label),)
         )
 
     def get_game_data(self) -> list[tuple] | None:
