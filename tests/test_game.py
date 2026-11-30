@@ -153,6 +153,7 @@ def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     game.assets = assets
     game.player = Player()
     game.player.money = starting_money
+    game.day_night = None
     game.odometer = Odometer(250)
     game.shown_money = starting_money
     settings = yaml.safe_load(Path("config/settings.yaml").read_text())

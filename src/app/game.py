@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 from collections.abc import Callable
+import os
 from pathlib import Path
 from random import choice
 
@@ -17,6 +18,7 @@ from domain.player import Player
 from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
+from gameplay.day_night import DayNight
 from gameplay.clouds.cloud_container import OneShotCloudAnimation, LoopingCloudAnimation
 from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
@@ -222,6 +224,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             raise RuntimeError("Missing assets:\n" + "\n".join(missing))
 
         self.tilemap: Tilemap | None = None
+        self.day_night: DayNight | None = None
         self.window_transform = Transform((0, 0), self.size)
         self.panel_manager = PanelManager(ui["background_colors"])
 
@@ -420,6 +423,11 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.panel_manager.add_object(
             "game", "sell_effect", DustLayer(self.sell_effect)
         )
+        # Prototype of issue #88, off unless HIGHRISE_DAYNIGHT is set (see gameplay/day_night.py).
+        # Drawn after the world and before the HUD, so only the board is tinted.
+        self.day_night = DayNight.from_env(os.environ, self.buildings)
+        if self.day_night is not None:
+            self.panel_manager.add_object("game", "day_night", self.day_night)
 
     def build_panels(self) -> None:
         """Loads config/panels.yaml into the panel manager and wires up what the
@@ -593,6 +601,8 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
 
     def handle_event(self, event: pygame.Event) -> None:
         super().handle_event(event)
+        if self.day_night is not None and self.panel_manager.current_panel == "game":
+            self.day_night.handle_event(event)
         self.panel_manager.handle_event(event, self.mouse.position)
 
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
