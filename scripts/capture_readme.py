@@ -34,7 +34,6 @@ import pygame  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from gameplay.buildings.building import Building  # noqa: E402
-from pygamine import StateObject  # noqa: E402
 from ui.ui_scale import DEFAULT_UI_SCALE  # noqa: E402
 
 SEED = 44
@@ -76,19 +75,13 @@ class Studio:
         game.add_objects()
         game._reset_session_ui()
         game.mouse.update = lambda: None  # the real mouse has no say in a headless run
-        game.mouse.set_cursor_image(self._cursor())
+        game.register_cursor(
+            software=True
+        )  # drawn into the frame: the pictures show it
         game.watch_language()
         if language != "en":
             game.change_language(language)
         self.mouse(IDLE_MOUSE)
-
-    def _cursor(self) -> "StateObject":
-        game = self.game
-        return StateObject(
-            pos=(0, 0),
-            size=game.cursor_size,
-            image_path=game.assets.image_path("cursor"),
-        )
 
     def close(self) -> None:
         self.game.unwatch_language()
@@ -97,7 +90,6 @@ class Studio:
 
     def mouse(self, position: tuple[float, float]) -> None:
         self.game.mouse.position = position
-        self.game.mouse.cursor.rect.set_position(position)
 
     def step(self, frames: int = 1, clip: "list[Image.Image] | None" = None) -> None:
         """Advances `frames` frames; with a `clip`, every CLIP_STRIDE-th frame is added to it."""

@@ -971,10 +971,7 @@ def test_run_resets_the_session_ui_and_opens_the_menu(assets, monkeypatch):
     monkeypatch.setattr(pygamine.Application, "run", lambda self: None)
     game = make_game(assets, size=3)
     game.show_splash = Spy()
-    game.mouse = SimpleNamespace(
-        set_cursor_visible=Spy(), set_cursor_image=Spy(), position=(0, 0)
-    )
-    game.cursor_size = (10, 10)
+    game.mouse = SimpleNamespace(set_cursors=Spy(), position=(0, 0))
     game.load_data = Spy()
     game.add_objects = Spy()
     game.init_database = Spy()
@@ -1009,10 +1006,7 @@ def _run_with_saved_settings(assets, monkeypatch, settings):
     game.splash = splash
     game.calls = []
     game.show_splash = lambda: game.calls.append(("show_splash", game.splash))
-    game.mouse = SimpleNamespace(
-        set_cursor_visible=Spy(), set_cursor_image=Spy(), position=(0, 0)
-    )
-    game.cursor_size = (10, 10)
+    game.mouse = SimpleNamespace(set_cursors=Spy(), position=(0, 0))
     game.load_data = Spy()
     game.add_objects = Spy()
     game.init_database = Spy()
@@ -1045,10 +1039,7 @@ def test_run_watches_the_language_while_running_and_stops_after(assets, monkeypa
 
     monkeypatch.setattr(pygamine.Application, "run", fake_run)
     game.splash = None
-    game.mouse = SimpleNamespace(
-        set_cursor_visible=Spy(), set_cursor_image=Spy(), position=(0, 0)
-    )
-    game.cursor_size = (10, 10)
+    game.mouse = SimpleNamespace(set_cursors=Spy(), position=(0, 0))
     game.load_data = Spy()
     game.add_objects = Spy()
     game.init_database = Spy()
@@ -1087,10 +1078,7 @@ def test_run_unwatches_the_language_even_when_the_loop_crashes(assets, monkeypat
     monkeypatch.setattr(pygamine.Application, "run", crash)
     game = make_game(assets, size=3)
     game.splash = None
-    game.mouse = SimpleNamespace(
-        set_cursor_visible=Spy(), set_cursor_image=Spy(), position=(0, 0)
-    )
-    game.cursor_size = (10, 10)
+    game.mouse = SimpleNamespace(set_cursors=Spy(), position=(0, 0))
     game.load_data = Spy()
     game.add_objects = Spy()
     game.init_database = Spy()
