@@ -336,10 +336,10 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
     def register_cursor(self, *, software: bool | None = None) -> None:
         """Registers the one cursor state and activates it: pygamine's hardware cursor
         (`software=None` keeps its default: hardware on desktop, drawn by `Mouse.draw()`
-        in the browser). `integer_scale` keeps the pixel art crisp at every window size."""
+        in the browser). The default fractional scaling keeps the on-screen size relative to the
+        window, like the old sprite."""
         self.mouse.set_cursors(
             {CURSOR_STATE: (self.assets.image_path("cursor"), CURSOR_HOTSPOT)},
-            integer_scale=True,
             software=software,
             initial=CURSOR_STATE,
         )

@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from app.action_sounds import ActionSounds
-from app.game import Game, format_volume
+from app.game import CURSOR_HOTSPOT, CURSOR_STATE, Game, format_volume
 from app.game_persistence import GameSettings
 from domain.player import Player
 from gameplay.buildings.boosters import BoosterConfig
@@ -971,8 +971,10 @@ def test_run_resets_the_session_ui_and_opens_the_menu(assets, monkeypatch):
     monkeypatch.setattr(pygamine.Application, "run", lambda self: None)
     game = make_game(assets, size=3)
     game.show_splash = Spy()
+    cursor_calls = []
     game.mouse = SimpleNamespace(
-        set_cursors=lambda *args, **kwargs: None, position=(0, 0)
+        set_cursors=lambda *args, **kwargs: cursor_calls.append((args, kwargs)),
+        position=(0, 0),
     )
     game.load_data = Spy()
     game.add_objects = Spy()
@@ -984,6 +986,13 @@ def test_run_resets_the_session_ui_and_opens_the_menu(assets, monkeypatch):
     game.audio._music, game.audio._sfx = 0.2, 0.7
 
     game.run()
+
+    assert len(cursor_calls) == 1
+    (states,), kwargs = cursor_calls[0]
+    assert list(states) == [CURSOR_STATE]
+    assert states[CURSOR_STATE][1] == CURSOR_HOTSPOT
+    assert kwargs["initial"] == CURSOR_STATE
+    assert "software" in kwargs and kwargs["software"] is None
 
     assert len(game.update_button_texts.calls) >= 1
     assert len(game.info_panel.close.calls) == 1
