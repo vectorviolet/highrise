@@ -1,8 +1,9 @@
 # The itch.io page's settings: the one source for every edit-page field.
 #
-# scripts/gen_store.py renders docs/store/description.html and docs/store/CHECKLIST.md from this
-# file and cross-checks it against what the repo knows (pyproject version, release.yml channels,
-# config/lang/, the listed files). scripts/check_store_drift.py compares the live page with it.
+# `scripts/gen_store.py gen` (pygamine's store tool) renders docs/store/description.html and
+# docs/store/CHECKLIST.md from this file and cross-checks it against what the repo knows (pyproject
+# version, release.yml channels, config/lang/, the listed files). `gen_store.py drift` compares the
+# live page with it (the weekly workflow does).
 # itch.io has no API for editing a page, so the owner pastes the generated text by hand.
 # The reasoning behind the values (why these tags, contrast notes) is in docs/store/README.md.
 

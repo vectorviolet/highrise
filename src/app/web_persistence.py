@@ -16,7 +16,6 @@ from pygamine import SaveStore
 from pygamine.util.localization import DEFAULT_LANGUAGE, tr
 from pygamine import web
 from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES
-from util.web import storage_available
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +71,7 @@ class WebPersistenceMixin(GamePersistenceMixin):
         if not hasattr(self, "web_save"):
             self.web_settings = SaveStore("highrise-settings")
             self.web_save = SaveStore("highrise-save")
-            self.web_storage_ok = storage_available()
+            self.web_storage_ok = web.storage_available()
             self._web_settings_data = (
                 self.web_settings.load()
             )  # read once, kept current

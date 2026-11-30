@@ -1,18 +1,16 @@
-"""The game icon: every file it ships as exists and loads, and the window icon
-falls back to the default instead of aborting startup (Game() itself calls
-set_window_icon, which scripts/smoke_test.py boots)."""
+"""The game icon: every file it ships as exists and loads, and Game hands its window icon
+to pygamine's Application (which logs and keeps the default icon if it can't be read)."""
 
 import ast
 import importlib.util
 import io
-import logging
 import struct
 import sys
 from pathlib import Path
 
 import pygame
 
-from app.game import WINDOW_ICON, set_window_icon
+from app.game import WINDOW_ICON, Game
 
 ROOT = Path(__file__).resolve().parent.parent
 ICO = ROOT / "packaging" / "icon.ico"
@@ -30,21 +28,19 @@ def test_window_icon_loads_as_a_square_image():
     assert surface.get_width() == surface.get_height() >= 32
 
 
-def test_set_window_icon_passes_the_loaded_image_on(monkeypatch):
+def test_game_gives_the_engine_its_window_icon(monkeypatch):
     shown = []
     monkeypatch.setattr(pygame.display, "set_icon", shown.append)
-    set_window_icon()
+    monkeypatch.setattr(Game, "show_splash", lambda self: None)
+    Game()
     assert len(shown) == 1
     assert shown[0].get_size() == pygame.image.load(WINDOW_ICON).get_size()
 
 
-def test_missing_window_icon_is_logged_and_skipped(monkeypatch, tmp_path, caplog):
-    shown = []
-    monkeypatch.setattr(pygame.display, "set_icon", shown.append)
-    with caplog.at_level(logging.WARNING):
-        set_window_icon(tmp_path / "missing.png")
-    assert shown == []
-    assert "window icon" in caplog.text
+def test_window_icon_path_is_absolute():
+    # Application resolves a relative path against the working directory.
+    assert WINDOW_ICON.is_absolute()
+    assert WINDOW_ICON.is_file()
 
 
 def test_exe_icon_has_every_size_and_each_image_decodes():

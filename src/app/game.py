@@ -1,4 +1,3 @@
-import logging
 from typing import TYPE_CHECKING
 from collections.abc import Callable
 from pathlib import Path
@@ -151,20 +150,6 @@ def format_volume(volume: float) -> str:
     return format_percent(round(clamp01(volume) * 100))
 
 
-logger = logging.getLogger(__name__)
-
-
-def set_window_icon(path: Path = WINDOW_ICON) -> None:
-    """Set the window and taskbar icon. A missing or unreadable file only costs the icon, so it
-    is logged and the game starts with the default one."""
-    try:
-        icon = pygame.image.load(path)
-    except (FileNotFoundError, pygame.error) as error:
-        logger.warning("Could not load the window icon %s: %s", path, error)
-        return
-    pygame.display.set_icon(icon)
-
-
 class Game(GameEventsMixin, WebPersistenceMixin, Application):
     # What _highlight_boosted_tiles last lit up (the booster and where it stood, and the board).
     _highlight_key: tuple | None = None
@@ -218,13 +203,13 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         # on_canvas_resized() rebuilds the panels only once they exist.
         self._panels_built = False
 
-        # Before the window exists: X11 and macOS apply the icon only if it is set before the
-        # first set_mode() (pygame.display.set_icon works before pygame.init()).
-        set_window_icon()
+        # The engine sets the icon after the Windows DPI call and before the first set_mode()
+        # (X11 and macOS apply an icon only if it is set before the window exists).
         super().__init__(
             tuple(window["size"]),
             window["title"],
             WEB_FPS if web.is_web() else window["fps"],
+            window_icon=WINDOW_ICON,
         )
 
         self.assets = AssetManager()

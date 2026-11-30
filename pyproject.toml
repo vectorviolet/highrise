@@ -78,17 +78,17 @@ max-statements = 50
 # Typos plus British -> American spelling (American English everywhere).
 # Run: uv run --group dev codespell
 builtin = "clear,rare,en-GB_to_en-US"
-# .codespell-en-us.txt adds the British doubled-l forms the built-ins miss
+# pygamine's shared list adds the British doubled-l forms the built-ins miss
 # (traveled, leveled, ... spelled with -ll-); "-" keeps the built-ins.
-# "-" goes last: first, it would read as a command-line flag.
-dictionary = "./.codespell-en-us.txt,-"
+# "-" goes last: first, it would read as a command-line flag. The list is in the
+# submodule, so codespell needs a checkout that has it (git submodule update --init).
+dictionary = "./src/pygamine/pygamine/devtools/codespell-en-us.txt,-"
 # .github too (hidden folders are skipped by default); .git and .venv aren't ours.
 check-hidden = true
 # Not ours or not text: the pygamine submodule (its own repo), third-party
 # license texts, assets and binaries, the lock file, and local files
-# (virtualenv, tool caches, saves, builds). Also the project dictionary
-# itself (it lists British forms), and the Turkish strings (not English).
-skip = "./.codespell-en-us.txt,./.git,./.venv,.*_cache,__pycache__,./saves,./dist,./build,./htmlcov,./src/pygamine,./licenses,./assets,./config/lang/tr.yaml,./uv.lock,./docs/devlog/img,*.png,*.gif,*.ico,*.ogg,*.mp3,*.wav,*.ttf"
+# (virtualenv, tool caches, saves, builds). Also the Turkish strings (not English).
+skip = "./.git,./.venv,.*_cache,__pycache__,./saves,./dist,./build,./htmlcov,./src/pygamine,./licenses,./assets,./config/lang/tr.yaml,./uv.lock,./docs/devlog/img,*.png,*.gif,*.ico,*.ogg,*.mp3,*.wav,*.ttf"
 # Real words codespell flags, one per line with why:
 #   datas: PyInstaller's Analysis(datas=...) argument (highrise.spec, util/paths.py)
 #   grey: Kenney's UI Pack folder and file names (config/assets.yaml, SOURCES.yaml, devlog)

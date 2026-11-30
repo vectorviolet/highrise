@@ -65,10 +65,13 @@ jobs:
     name: Spelling (codespell)
     runs-on: ubuntu-latest
     steps:
-      # No submodule and no project environment: codespell is pure Python
-      # and skips src/pygamine.
-      - name: Checkout
+      # The submodule holds pygamine's shared word list (the dictionary in
+      # [tool.codespell]); codespell itself skips src/pygamine. No project
+      # environment: codespell is pure Python.
+      - name: Checkout (with pygamine submodule)
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up uv + Python
         uses: astral-sh/setup-uv@v8.2.0

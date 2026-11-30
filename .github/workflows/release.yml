@@ -98,43 +98,11 @@ jobs:
       - name: Build web bundle with pygbag
         run: uv run python scripts/build_web.py
 
-      # itch.io's HTML5 limits for a zip upload (checked here so a too-big bundle fails
-      # the build, not the push after the desktop builds went out). Source:
-      # https://itch.io/docs/creators/html5 ("ZIP file requirements"): at most 1,000
-      # files, 240 characters per file name including its path, 200 MB per extracted
-      # file and 500 MB extracted in total. Update the numbers if that page changes.
+      # itch.io's HTML5 limits for a zip upload. pygamine's build() already checks them at the
+      # end of the previous step; this is a second, explicit check of build/web, so the
+      # limits show as a step of their own in the log.
       - name: Check the bundle against itch.io's HTML5 limits
-        run: |
-          max_files=1000
-          max_name=240
-          max_file_bytes=$((200 * 1024 * 1024))
-          max_total_bytes=$((500 * 1024 * 1024))
-          cd build/web
-          files=$(find . -type f | wc -l)
-          total=$(find . -type f -printf '%s\n' | awk '{s += $1} END {print s + 0}')
-          fail=0
-          if [ "$files" -gt "$max_files" ]; then
-            echo "::error::Web bundle has $files files; itch.io allows at most $max_files."
-            fail=1
-          fi
-          if [ "$total" -gt "$max_total_bytes" ]; then
-            echo "::error::Web bundle is $total bytes extracted; itch.io allows at most $max_total_bytes."
-            fail=1
-          fi
-          while IFS= read -r -d '' f; do
-            name=${f#./}
-            size=$(stat -c %s "$f")
-            if [ "${#name}" -gt "$max_name" ]; then
-              echo "::error::Web bundle file name is ${#name} characters (limit $max_name): $name"
-              fail=1
-            fi
-            if [ "$size" -gt "$max_file_bytes" ]; then
-              echo "::error::Web bundle file $name is $size bytes; itch.io allows at most $max_file_bytes per file."
-              fail=1
-            fi
-          done < <(find . -type f -print0)
-          echo "Web bundle: $files files, $total bytes extracted."
-          exit $fail
+        run: uv run python scripts/build_web.py --check-limits
 
       - name: Package
         run: cd build/web && zip -r ../../highrise-web.zip .
