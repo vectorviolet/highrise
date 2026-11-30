@@ -80,4 +80,4 @@ def test_the_moon_arc_stays_above_the_board():
         value = i / 100
         x, y = sky_bodies.position(value, size)
         if 0.26 * size[0] <= x <= 0.74 * size[0]:
-            assert y + sky_bodies.MOON_RADIUS * size[1] < 354
+            assert y + sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT < 354

@@ -16,18 +16,20 @@ from typing import Protocol
 import pygame
 
 from gameplay.day_night import night_at
+from gameplay.sky_bodies import AUTHORED_HEIGHT
 
 SEED = 88
 MAX_STARS = 120
 # Stars per pixel: about 100 at 1920x1080.
 DENSITY = 100 / (1920 * 1080)
 MIN_STARS = 20
-# Stars stay above the HUD bar (a fraction of the window height).
+# Stars stay above the HUD bar (a fraction of the authored 1080 high layout, like the sun and
+# moon: the board is at fixed pixels, so nothing here scales with the canvas height).
 SKY_BOTTOM = 0.86
 
 CORE_COLOR = (255, 250, 225)
 GLOW_ALPHA = 120
-# (kind, radius as a fraction of the window height, chance): mostly tiny; the big ones sparkle.
+# (kind, radius as a fraction of the authored height, chance): mostly tiny; the big ones sparkle.
 KINDS = (
     ("tiny", 0.0019, 0.72),
     ("small", 0.0032, 0.22),
@@ -39,7 +41,7 @@ SPARKLE_SECONDS = 0.9
 
 @dataclass(frozen=True)
 class Star:
-    x: float  # fractions of the window width and height
+    x: float  # fractions of the canvas width and the authored height
     y: float
     kind: str
     phase: float  # 0..1 of a twinkle cycle
@@ -146,13 +148,14 @@ class Stars:
 
     def draw(self, surface: pygame.Surface) -> None:
         ticks = pygame.time.get_ticks()
-        # Drawn first in the frame: moves the clock like the sun does (advancing again in the
-        # same frame changes nothing).
+        # Whichever object draws first in the frame (the sky fill) moves the clock; advancing
+        # again in the same frame changes nothing.
         self.clock.advance(ticks)
         strength = night_at(self.clock.time)
         if strength <= 0:
             return
-        width, height = surface.get_size()
+        width = surface.get_width()
+        height = AUTHORED_HEIGHT
         seconds = ticks / 1000
         for star in self.stars[: count_for((width, height))]:
             sprite = self._get(star.kind, _radius(star.kind, height))

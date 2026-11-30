@@ -106,7 +106,7 @@ class SkyBodies:
         self._cache: dict[tuple, pygame.Surface] = {}
 
     def draw(self, surface: pygame.Surface) -> None:
-        # The first thing drawn each frame (the sun) moves the clock; the tint and the moon,
+        # Whichever object draws first in a frame (the sky fill) moves the clock; the tint and the moon,
         # drawn later in the frame, find it already moved (advancing twice in a frame changes
         # nothing), so everything shows the same time.
         self.clock.advance(pygame.time.get_ticks())

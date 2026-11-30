@@ -52,7 +52,7 @@ A test checks the moon and its glow never touch a building on any tile of the bi
 near the horizon; the moon is a pale disc with a few craters and a bluish glow. The moon is not tinted.
 
 Stars twinkle at night in both looks. They fade in over dusk and out over dawn with the night strength
-(none by day), so F6-F8 move them too. They are drawn right after the sky color, under the sun, the
+(none by day), so F7 and F8 move them too (F6 pauses). They are drawn right after the sky color, under the sun, the
 board and the moon, and the night tint covers them like the rest of the scene. On the dark sky that
 reads well, so they are not drawn after the tint (that would put them over the board). About 100 at
 1920x1080 (the count follows the window area), from a fixed seed, as fractions of the canvas, above
@@ -71,7 +71,7 @@ Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 b
 of four interleaved medians; a laptop slows under a long load, so compare only within this list):
 no prototype 1.8 ms, look A at night with stars 5.9 ms, look B at night without stars 9.0 ms, look B
 at night with stars 10.0 ms, look B by day 1.8 ms (nothing to draw but the sun). The window lights
-fade in smoothly over dusk: the lights are added at full strength and scaled by the night strength
+fade in smoothly over dusk: the lights are added at full strength and scaled by the window glow
 in 256 steps.
 
 ## Try it
