@@ -5,7 +5,7 @@ Dev only and off by default. Switched on by the environment (see `from_env`):
 
     HIGHRISE_DAYNIGHT=a   tint only (look A)
     HIGHRISE_DAYNIGHT=b   tint plus window glow at night (look B)
-    HIGHRISE_DAYNIGHT_SECONDS=120   real seconds per full day (default 120)
+    HIGHRISE_DAYNIGHT_SECONDS=240   real seconds per full day (default 240)
 
 Keys while it is on, on the game panel: F6 pause or resume, F7 and F8 step the time back or
 forward by an eighth of a day, F9 switch between the looks. Nothing here is saved or has any
@@ -20,7 +20,7 @@ import pygame
 
 ENV_LOOK = "HIGHRISE_DAYNIGHT"
 ENV_SECONDS = "HIGHRISE_DAYNIGHT_SECONDS"
-DEFAULT_DAY_SECONDS = 120.0
+DEFAULT_DAY_SECONDS = 240.0
 LOOKS = ("a", "b")
 # Time of day is a fraction of a day: 0 is midnight, 0.25 dawn, 0.5 noon, 0.75 dusk.
 START_TIME = 0.25

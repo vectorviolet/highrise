@@ -54,7 +54,7 @@ def test_light_surface_is_brightest_in_the_middle():
 def test_env_off_by_default_and_parsed_when_set():
     assert day_night.parse_env({}) is None
     assert day_night.parse_env({"HIGHRISE_DAYNIGHT": "off"}) is None
-    assert day_night.parse_env({"HIGHRISE_DAYNIGHT": "B"}) == ("b", 120.0)
+    assert day_night.parse_env({"HIGHRISE_DAYNIGHT": "B"}) == ("b", 240.0)
     env = {"HIGHRISE_DAYNIGHT": "a", "HIGHRISE_DAYNIGHT_SECONDS": "30"}
     assert day_night.parse_env(env) == ("a", 30.0)
 

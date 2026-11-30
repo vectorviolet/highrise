@@ -81,7 +81,7 @@ From the repo root:
     HIGHRISE_DAYNIGHT=b uv run python __main__.py
 
 (`a` for look A; PowerShell: `$env:HIGHRISE_DAYNIGHT="b"; uv run python __main__.py`.)
-`HIGHRISE_DAYNIGHT_SECONDS=120` sets the real seconds per day (default 120). On the game panel:
+`HIGHRISE_DAYNIGHT_SECONDS=240` sets the real seconds per day (default 240, four minutes). On the game panel:
 F6 pause or resume, F7 and F8 step the time back or forward by an eighth of a day, F9 switch the
 look. It starts at dawn.
 
