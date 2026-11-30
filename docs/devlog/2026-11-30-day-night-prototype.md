@@ -32,22 +32,34 @@ the same seeded 6x6 board at 1920x1080 (`scripts/capture_day_night.py`).
 <tr><td>Late night (moon partway down)</td><td><img src="img/88-day-night/late-night-tint.jpg" width="400"></td><td><img src="img/88-day-night/late-night-tint-glow.jpg" width="400"></td></tr>
 </table>
 
+The night sky is very dark blue, close to black (about #0A0F24 in look A, darker in look B), while
+the board keeps its gentler navy tint so buildings stay readable: the sky has its own color curve,
+painted under the overlay with the overlay worked out of it, so it shows the base sky by day and the
+dark blue at deep night, and blends through dusk and dawn with the same night strength curve as the
+stars. The clouds fade out with that curve too (fully visible by day, gone at deep night, back over
+dawn); every cloud's opacity is set from the clock each frame, so clouds spawned in the dark are
+faded too.
+
 A sun and a moon, drawn in code (no assets), cross the sky in both looks: the sun from the left edge at
 dawn to the right edge at dusk, the moon the same from dusk to dawn, both driven by the same time of
-day. The sun sits in the sky layer, under the clouds and the board. The moon is drawn after the tint and the light map (the owner wanted it bright), so it is over the clouds but still under the HUD, and its arc stays above the board. The arcs stay in the upper half
-so the HUD bar is never touched; all sizes and positions are fractions of the window size. The sun
-is a flat disc with a soft glow, warmer, orange and larger near the horizon; the moon is a pale disc
-with a few craters and a bluish glow. The tint covers the sun like the rest of the board; the moon is not tinted. Checked at 1280x720 and 1920x1080.
+day. The sun sits in the sky layer, under the clouds and the board, so the tint covers it. The moon
+is drawn after the tint and the light map (the owner wanted it bright), so it is over the board
+layer but under the HUD. The board is drawn at fixed pixels of the 1920x1080 layout whatever the
+canvas height, so the arcs and the sizes are in pixels of that layout (across the canvas width), not
+fractions of the canvas: on a taller canvas (16:10, 4:3) the moon does not sink into the buildings.
+A test checks the moon and its glow never touch a building on any tile of the biggest board at
+1920x1080, 1920x1200 and 1920x1440. The sun is a flat disc with a soft glow, warmer, orange and larger
+near the horizon; the moon is a pale disc with a few craters and a bluish glow. The moon is not tinted.
 
 Stars twinkle at night in both looks. They fade in over dusk and out over dawn with the night strength
-(none by day), so F6-F8 move them too. They sit at the back of the sky layer, under the sun, the
-clouds, the board and the moon, so clouds pass in front of them, and the night tint covers them like
-the rest of the scene (so they are fainter than the moon; drawing them after the tint would put them
-over the clouds). About 100 at 1920x1080 (the count follows the window area), from a fixed seed, as
-fractions of the window, above the HUD bar; mostly tiny, a few small, and a few big four-point
-sparkles. Each star pulses smoothly with its own phase, speed and depth in real time (so they keep
-twinkling while the clock is paused), and a few sparkle brighter now and then. Three moments of the
-night sky, a few seconds apart (look A):
+(none by day), so F6-F8 move them too. They are drawn right after the sky color, under the sun, the
+board and the moon, and the night tint covers them like the rest of the scene. On the dark sky that
+reads well, so they are not drawn after the tint (that would put them over the board). About 100 at
+1920x1080 (the count follows the window area), from a fixed seed, as fractions of the canvas, above
+the HUD bar; mostly tiny, a few small, and a few big four-point sparkles. Each star pulses smoothly
+with its own phase, speed and depth in real time (so they keep twinkling while the clock is paused),
+and a few sparkle brighter now and then. Three moments of the night sky, 0, 1.5 and 3 seconds after
+the start (look A):
 
 <img src="img/88-day-night/twinkle-strip.jpg" width="640">
 
@@ -55,11 +67,12 @@ Day is identical in both looks (the clear, untinted game). The glow is placed on
 sprite as a whole, not on its actual windows, and it also lights the sky behind a building; both are
 things to refine only if the owner picks look B.
 
-Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (median of
-a run; runs vary by about 1 ms, and the machine was busier than for the first numbers, so compare
-only within this list): no prototype 1.7 ms, look A at night with stars 6.0 ms, look B at night
-without stars 8.5 ms, look B at night with stars 10.4 ms, look B by day 4.3 ms (the sun only; the
-glow and stars draw nothing by day).
+Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (the best
+of four interleaved medians; a laptop slows under a long load, so compare only within this list):
+no prototype 1.8 ms, look A at night with stars 5.9 ms, look B at night without stars 9.0 ms, look B
+at night with stars 10.0 ms, look B by day 1.8 ms (nothing to draw but the sun). The window lights
+fade in smoothly over dusk: the lights are added at full strength and scaled by the night strength
+in 256 steps.
 
 ## Try it
 

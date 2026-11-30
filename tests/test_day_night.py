@@ -45,7 +45,7 @@ def test_falloff_is_one_in_the_middle_and_zero_at_the_radius():
 
 
 def test_light_surface_is_brightest_in_the_middle():
-    light = day_night.light_surface(6, 1.0)
+    light = day_night.light_surface(6)
     assert light.get_size() == (13, 13)
     assert light.get_at((6, 6))[:3] == day_night.LIGHT_COLOR
     assert light.get_at((0, 6))[:3] == (0, 0, 0)
@@ -67,6 +67,8 @@ def test_env_off_by_default_and_parsed_when_set():
         {"HIGHRISE_DAYNIGHT": "a", "HIGHRISE_DAYNIGHT_SECONDS": "0"},
         {"HIGHRISE_DAYNIGHT": "a", "HIGHRISE_DAYNIGHT_SECONDS": "-5"},
         {"HIGHRISE_DAYNIGHT": "a", "HIGHRISE_DAYNIGHT_SECONDS": "nan"},
+        {"HIGHRISE_DAYNIGHT": "a", "HIGHRISE_DAYNIGHT_SECONDS": "inf"},
+        {"HIGHRISE_DAYNIGHT": "a", "HIGHRISE_DAYNIGHT_SECONDS": "-inf"},
     ],
 )
 def test_wrong_env_values_fail_early(env):
@@ -185,3 +187,67 @@ def test_look_b_by_day_builds_no_light_map_and_lights_all_49_buildings_at_night(
     assert surface.get_at((last.centerx, last.y + 4)) != surface.get_at(
         (last.centerx, 120)
     )
+
+
+def test_the_shell_environment_does_not_leak_into_tests():
+    # conftest's autouse fixture removed any value the developer's shell had
+    import os
+
+    assert day_night.ENV_LOOK not in os.environ
+    assert day_night.ENV_SECONDS not in os.environ
+
+
+def test_night_strength_is_zero_by_day_and_full_at_night_and_fades_smoothly():
+    assert day_night.night_at(0.5) == 0
+    assert day_night.night_at(0.0) == 1
+    dusk = [day_night.night_at(0.75 + i / 400) for i in range(41)]
+    assert dusk == sorted(dusk) and dusk[0] < 0.5 and dusk[-1] == 1
+    assert all(b - a < 0.05 for a, b in zip(dusk, dusk[1:]))
+
+
+def test_clouds_are_visible_by_day_gone_at_night_and_fade_over_dusk_and_dawn():
+    assert day_night.cloud_alpha_at(0.5) == 1
+    assert day_night.cloud_alpha_at(0.0) == 0
+    dusk = [day_night.cloud_alpha_at(0.75 + i / 400) for i in range(41)]
+    assert dusk == sorted(dusk, reverse=True) and dusk[0] > 0.5 and dusk[-1] == 0
+    dawn = [day_night.cloud_alpha_at(0.2 + i / 400) for i in range(41)]
+    assert dawn == sorted(dawn) and dawn[0] < 0.5 and dawn[-1] == 1
+    assert all(b - a < 0.05 for a, b in zip(dusk, dusk[1:]))
+    assert all(0 <= day_night.cloud_alpha_at(i / 100) <= 1 for i in range(100))
+
+
+def _shown(time: float, base=(72, 218, 233)) -> tuple[int, int, int]:
+    """The sky as it shows in look A: the paint with the overlay laid over it."""
+    paint = day_night.sky_color_at(time, base)
+    color, strength = day_night.overlay_at(time)
+    return tuple(round(p * (1 - strength) + c * strength) for p, c in zip(paint, color))
+
+
+def test_the_sky_is_the_base_color_by_day_and_very_dark_blue_at_deep_night():
+    assert day_night.sky_color_at(0.5, (72, 218, 233)) == (72, 218, 233)
+    night = _shown(0.0)
+    assert all(abs(a - b) <= 2 for a, b in zip(night, day_night.NIGHT_SKY))
+    assert max(night) < 40 and night[2] > night[0]
+
+
+def test_the_sky_blends_between_day_and_night_without_jumps():
+    previous = _shown(0.0)
+    for i in range(1, 1001):
+        shown = _shown(i / 1000)
+        assert all(abs(a - b) < 14 for a, b in zip(shown, previous))
+        previous = shown
+
+
+def test_window_light_fades_in_smoothly_with_no_step():
+    boxes = [_Box(pygame.Rect(80, 60, 40, 60))]
+    values = []
+    for i in range(0, 60):
+        clock = DayNight("b", 100.0, boxes)
+        clock.paused = True
+        clock.time = 0.74 + i * 0.0015  # across dusk
+        surface = pygame.Surface((200, 160))
+        surface.fill((200, 200, 200))
+        clock.draw(surface)
+        values.append(surface.get_at((100, 84))[0])
+    # The light changes by small steps only: nothing jumps in at a threshold.
+    assert all(abs(b - a) <= 6 for a, b in zip(values, values[1:]))

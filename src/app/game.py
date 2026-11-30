@@ -19,7 +19,7 @@ from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
 from gameplay.day_night import DayNight
-from gameplay.sky_bodies import MOON, SUN, SkyBodies
+from gameplay.sky_bodies import MOON, SUN, CloudFade, SkyBodies, SkyFill
 from gameplay.stars import Stars
 from gameplay.clouds.cloud_container import OneShotCloudAnimation, LoopingCloudAnimation
 from gameplay.tasks import AgeTasks, TasksConfig
@@ -417,18 +417,25 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         """Puts the clouds, tiles, buildings and the sell effect in the game panel. The UI scale
         never reaches them."""
         # Prototype of issue #88, off unless HIGHRISE_DAYNIGHT is set (see gameplay/day_night.py).
-        # The stars and the sun go in the sky, under the clouds; the tint is drawn after the world and
+        # The sky, stars and sun go behind the clouds; the tint is drawn after the world and
         # before the HUD, so only the board is tinted; the moon comes after the tint.
         # Kept across New Game (the same time and look); only added to the panel again.
         if self.day_night is None:
             self.day_night = DayNight.from_env(os.environ, self.buildings)
         if self.day_night is not None:
-            # The stars first, so the sun, the clouds and the rest are drawn over them.
-            self.panel_manager.add_object("game", "stars", Stars(self.day_night))
-            self.panel_manager.add_object("game", "sun", SkyBodies(self.day_night, SUN))
-        self.panel_manager.add_object(
-            "game", "clouds", LoopingCloudAnimation(self.cloud_count, self.size)
-        )
+            # The sky color first, then the stars (the night tint covers both), then the sun,
+            # then the clouds' fade (it only sets their opacity) and the clouds.
+            base = tuple(self.settings["ui"]["background_colors"]["game"])
+            panel = self.panel_manager
+            panel.add_object("game", "sky", SkyFill(self.day_night, base))
+            panel.add_object("game", "stars", Stars(self.day_night))
+            panel.add_object("game", "sun", SkyBodies(self.day_night, SUN))
+        clouds = LoopingCloudAnimation(self.cloud_count, self.size)
+        if self.day_night is not None:
+            self.panel_manager.add_object(
+                "game", "cloud_fade", CloudFade(self.day_night, clouds)
+            )
+        self.panel_manager.add_object("game", "clouds", clouds)
         self.panel_manager.add_object("game", "tiles", self.tilemap)
         self.panel_manager.add_object("game", "buildings", self.buildings)
         # With the world, so the toolbar, the cash display and panels stay on top.

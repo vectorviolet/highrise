@@ -36,8 +36,8 @@ Color = tuple[int, int, int]
 # The curve wraps around: the last key (1.0) repeats the first. Gentle on purpose: buildings
 # stay readable at night.
 KEYS: tuple[tuple[float, Color, float, float], ...] = (
-    (0.00, (20, 30, 95), 0.50, 1.0),  # midnight: dark navy
-    (0.20, (25, 35, 100), 0.45, 0.8),
+    (0.00, (20, 30, 72), 0.50, 1.0),  # midnight: dark navy
+    (0.20, (25, 35, 80), 0.45, 0.8),
     (0.25, (255, 170, 120), 0.28, 0.3),  # dawn: warm
     (0.33, (255, 200, 150), 0.10, 0.0),
     (0.42, (255, 255, 255), 0.0, 0.0),  # day: clear
@@ -45,13 +45,17 @@ KEYS: tuple[tuple[float, Color, float, float], ...] = (
     (0.67, (255, 200, 140), 0.10, 0.0),
     (0.75, (255, 120, 50), 0.30, 0.4),  # dusk: orange
     (0.83, (60, 40, 110), 0.40, 0.9),
-    (1.00, (20, 30, 95), 0.50, 1.0),
+    (1.00, (20, 30, 72), 0.50, 1.0),
 )
 # Look B multiplies a darker ambient light map on top; its window lights bring the windows back.
 AMBIENT_DARKEN = 0.45
 LIGHT_COLOR: Color = (255, 196, 110)
 LIGHT_MAP_SCALE = 4  # the light map is this much smaller than the scene
-GLOW_LEVELS = 8  # glow strengths the cached gradients are quantized to
+# The night strength (see `night_at`) starts at this window glow and is full at the second.
+NIGHT_FADE_START = 0.3
+NIGHT_FADE_FULL = 0.9
+# The sky at the deepest night, as it shows after the night overlay (look A): very dark blue.
+NIGHT_SKY: Color = (10, 15, 36)
 
 
 def _lerp(a: float, b: float, amount: float) -> float:
@@ -107,6 +111,29 @@ def ambient_at(time: float) -> Color:
     )
 
 
+def night_at(time: float) -> float:
+    """How night it is (0..1): 0 by day, rising over dusk, 1 at deep night, falling over dawn.
+    The stars, the sky color and the clouds share this curve."""
+    amount = (glow_at(time) - NIGHT_FADE_START) / (NIGHT_FADE_FULL - NIGHT_FADE_START)
+    return min(1.0, max(0.0, amount))
+
+
+def cloud_alpha_at(time: float) -> float:
+    """The clouds' opacity (0..1): fully visible by day, gone at deep night."""
+    return 1 - night_at(time)
+
+
+def sky_color_at(time: float, base: Color) -> Color:
+    """The sky color to paint under the overlay, so that it shows `base` by day and `NIGHT_SKY`
+    at deep night (the overlay's own color and opacity are worked out of the paint)."""
+    color, strength = KEYS[0][1], KEYS[0][2]
+    deep = tuple(
+        round(min(255, max(0, (NIGHT_SKY[i] - color[i] * strength) / (1 - strength))))
+        for i in range(3)
+    )
+    return _blend(base, (deep[0], deep[1], deep[2]), night_at(time))
+
+
 def falloff(distance: float, radius: float) -> float:
     """A light's strength at `distance` from its center: 1 in the middle, 0 at `radius`."""
     if radius <= 0 or distance >= radius:
@@ -114,13 +141,14 @@ def falloff(distance: float, radius: float) -> float:
     return (1 - distance / radius) ** 2
 
 
-def light_surface(radius: int, glow: float) -> pygame.Surface:
-    """A soft warm disc of `radius` pixels (black outside), for additive blending."""
+def light_surface(radius: int) -> pygame.Surface:
+    """A soft warm disc of `radius` pixels at full strength (black outside), for additive
+    blending."""
     size = radius * 2 + 1
     surface = pygame.Surface((size, size))
     for y in range(size):
         for x in range(size):
-            strength = falloff(math.hypot(x - radius, y - radius), radius) * glow
+            strength = falloff(math.hypot(x - radius, y - radius), radius)
             surface.set_at(
                 (x, y),
                 (
@@ -145,8 +173,10 @@ def parse_env(environ: Mapping[str, str]) -> tuple[str, float] | None:
         seconds = float(raw) if raw else DEFAULT_DAY_SECONDS
     except ValueError:
         raise ValueError(f"{ENV_SECONDS} must be a number, not {raw!r}") from None
-    if not seconds > 0:
-        raise ValueError(f"{ENV_SECONDS} must be positive, not {raw!r}")
+    if not math.isfinite(seconds) or not seconds > 0:
+        raise ValueError(
+            f"{ENV_SECONDS} must be a positive, finite number, not {raw!r}"
+        )
     return look, seconds
 
 
@@ -167,9 +197,10 @@ class DayNight:
         self.time = START_TIME
         self.paused = False
         self._last_ms: int | None = None
-        self._cache: dict[tuple[int, int], pygame.Surface] = {}
+        self._cache: dict[int, pygame.Surface] = {}
         self._overlay: pygame.Surface | None = None
         self._light_map: pygame.Surface | None = None
+        self._lights: pygame.Surface | None = None
         self._full: pygame.Surface | None = None
 
     @classmethod
@@ -218,12 +249,10 @@ class DayNight:
         self._overlay.set_alpha(round(strength * 255))
         surface.blit(self._overlay, (0, 0))
 
-    def _gradient(self, radius: int, glow: float) -> pygame.Surface:
-        level = max(1, round(glow * GLOW_LEVELS))
-        key = (radius, level)
-        if key not in self._cache:
-            self._cache[key] = light_surface(radius, level / GLOW_LEVELS)
-        return self._cache[key]
+    def _gradient(self, radius: int) -> pygame.Surface:
+        if radius not in self._cache:
+            self._cache[radius] = light_surface(radius)
+        return self._cache[radius]
 
     def _draw_lit(self, surface: pygame.Surface) -> None:
         glow = glow_at(self.time)
@@ -233,23 +262,27 @@ class DayNight:
         small = (size[0] // LIGHT_MAP_SCALE, size[1] // LIGHT_MAP_SCALE)
         if self._light_map is None or self._light_map.get_size() != small:
             self._light_map = pygame.Surface(small)
+            self._lights = pygame.Surface(small)
         if self._full is None or self._full.get_size() != size:
             self._full = pygame.Surface(size)
-        assert self._full is not None
+        assert self._full is not None and self._lights is not None
+        # The lights are added at full strength, then scaled by the glow in 256 steps (so they
+        # fade in smoothly over dusk), then added to the ambient light.
+        self._lights.fill((0, 0, 0))
+        for building in self.buildings:
+            rect = building.rect
+            radius = max(rect.width, rect.height) * 3 // 5 // LIGHT_MAP_SCALE
+            light = self._gradient(max(radius, 4))
+            center = (
+                rect.centerx // LIGHT_MAP_SCALE,
+                (rect.top + rect.height * 2 // 5) // LIGHT_MAP_SCALE,
+            )
+            self._lights.blit(
+                light, light.get_rect(center=center), special_flags=pygame.BLEND_RGB_ADD
+            )
+        level = round(255 * glow)
+        self._lights.fill((level, level, level), special_flags=pygame.BLEND_MULT)
         self._light_map.fill(ambient_at(self.time))
-        if glow > 0.02:
-            for building in self.buildings:
-                rect = building.rect
-                radius = max(rect.width, rect.height) * 3 // 5 // LIGHT_MAP_SCALE
-                light = self._gradient(max(radius, 4), glow)
-                center = (
-                    rect.centerx // LIGHT_MAP_SCALE,
-                    (rect.top + rect.height * 2 // 5) // LIGHT_MAP_SCALE,
-                )
-                self._light_map.blit(
-                    light,
-                    light.get_rect(center=center),
-                    special_flags=pygame.BLEND_RGB_ADD,
-                )
+        self._light_map.blit(self._lights, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         pygame.transform.smoothscale(self._light_map, size, self._full)
         surface.blit(self._full, (0, 0), special_flags=pygame.BLEND_MULT)

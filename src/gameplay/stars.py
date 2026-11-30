@@ -1,6 +1,6 @@
 """Twinkling stars of the day and night prototype (issue #88), drawn in code (no assets).
 
-They fade in over dusk and out over dawn with the day's time (none by day), sit in the sky layer
+They fade in over dusk and out over dawn with the night strength (`night_at`) (none by day), sit in the sky layer
 under the sun, the clouds, the board and the moon, and are tinted by the night like the rest of
 the scene. Positions come from a fixed seed and are fractions of the window, so they never
 reshuffle and a resize only moves them with it. Each star twinkles with its own phase, speed and
@@ -15,7 +15,7 @@ from typing import Protocol
 
 import pygame
 
-from gameplay.day_night import glow_at
+from gameplay.day_night import night_at
 
 SEED = 88
 MAX_STARS = 120
@@ -24,9 +24,6 @@ DENSITY = 100 / (1920 * 1080)
 MIN_STARS = 20
 # Stars stay above the HUD bar (a fraction of the window height).
 SKY_BOTTOM = 0.86
-# The glow strength (see day_night.glow_at) at which stars start to show and are fully shown.
-FADE_START = 0.3
-FADE_FULL = 0.9
 
 CORE_COLOR = (255, 250, 225)
 GLOW_ALPHA = 120
@@ -51,11 +48,6 @@ class Star:
     sparkles: bool
     sparkle_period: float  # seconds between bright sparkles
     sparkle_offset: float
-
-
-def strength_at_glow(glow: float) -> float:
-    """How visible the stars are (0..1) for a window glow strength (the night strength)."""
-    return min(1.0, max(0.0, (glow - FADE_START) / (FADE_FULL - FADE_START)))
 
 
 def count_for(size: tuple[int, int]) -> int:
@@ -111,7 +103,7 @@ def _radius(kind: str, height: int) -> int:
 
 def _sprite(kind: str, radius: int) -> pygame.Surface:
     """A bright core with a soft glow; the big stars add a four-point sparkle."""
-    reach = radius * (8 if kind == "big" else 3)
+    reach = radius * (5 if kind == "big" else 3)
     size = reach * 2 + 1
     surface = pygame.Surface((size, size), pygame.SRCALPHA)
     center = (reach, reach)
@@ -157,7 +149,7 @@ class Stars:
         # Drawn first in the frame: moves the clock like the sun does (advancing again in the
         # same frame changes nothing).
         self.clock.advance(ticks)
-        strength = strength_at_glow(glow_at(self.clock.time))
+        strength = night_at(self.clock.time)
         if strength <= 0:
             return
         width, height = surface.get_size()

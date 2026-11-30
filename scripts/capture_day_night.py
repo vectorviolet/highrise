@@ -15,13 +15,19 @@ import tempfile
 import time
 from pathlib import Path
 
-os.environ["HIGHRISE_DAYNIGHT"] = (
-    "b"  # before the Game is built; the looks switch below
-)
-
 import capture_readme as cr  # noqa: E402  (this script sits next to it, so it is importable)
+from gameplay import day_night as day_night_module  # noqa: E402
+from pygamine import SpriteRenderer2D  # noqa: E402
 
-STRIP_SECONDS = (0.0, 1.5, 3.0)  # real seconds between the frames of the twinkle strip
+
+def studio_with_prototype() -> "cr.Studio":
+    """A Studio whose Game has the prototype on (it reads the environment when it is built;
+    capture_readme cleared the shell's value on import). The looks switch below."""
+    os.environ[day_night_module.ENV_LOOK] = "b"
+    return cr.Studio()
+
+
+STRIP_SECONDS = (0.0, 1.5, 3.0)  # real seconds from the start of the twinkle strip
 PHASES = {
     "dawn": 0.27,
     "morning": 0.36,  # the sun partway up
@@ -41,7 +47,7 @@ def stage(studio: "cr.Studio") -> None:
 
 
 def capture(out: Path) -> None:
-    studio = cr.Studio()
+    studio = studio_with_prototype()
     try:
         stage(studio)
         day_night = studio.game.day_night
@@ -66,8 +72,9 @@ def twinkle_strip(studio: "cr.Studio", out: Path) -> None:
     assert day_night is not None
     day_night.look, day_night.time = "a", 0.0
     rows = []
+    start = studio.now_ms
     for seconds in STRIP_SECONDS:
-        studio.now_ms += round(seconds * 1000)
+        studio.now_ms = start + round(seconds * 1000)
         frame = studio.shot()
         rows.append(frame.crop((0, 0, frame.width, frame.height * 4 // 14)))
     strip = cr.Image.new("RGB", (rows[0].width, sum(r.height for r in rows)))
@@ -80,37 +87,56 @@ def twinkle_strip(studio: "cr.Studio", out: Path) -> None:
     print(f"Captured {path}")
 
 
+PERF_ROUNDS = (
+    4  # every case is measured this many times, interleaved; the best is shown
+)
+
+
 def perf() -> None:
-    studio = cr.Studio()
+    """Median frame time of the whole `Game.draw()` per case. A laptop slows down under a
+    long load, so the cases are interleaved over several rounds and the best median is kept."""
+    studio = studio_with_prototype()
     try:
         stage(studio)
-        day_night = studio.game.day_night
+        game = studio.game
+        day_night = game.day_night
         assert day_night is not None
         day_night.paused = True
-        game = studio.game
         print(f"canvas {game.window.get_size()}, {len(game.buildings)} buildings")
-        names = ("day_night", "sun", "moon", "stars")
-        for label, look, time_of_day, active in (
+        panel = game.panel_manager["game"]
+        names = ("sky", "stars", "sun", "cloud_fade", "day_night", "moon")
+        no_stars = tuple(n for n in names if n != "stars")
+        cases = (
             ("off", None, 0.0, ()),
-            ("A night (with stars)", "a", 0.0, names),
-            ("B night, no stars", "b", 0.0, names[:3]),
-            ("B night with stars", "b", 0.0, names),
+            ("A night, with stars", "a", 0.0, names),
+            ("B night, no stars", "b", 0.0, no_stars),
+            ("B night, with stars", "b", 0.0, names),
             ("B day", "b", 0.5, names),
-        ):
-            for name in names:
-                game.panel_manager["game"][name].active = name in active
-            if look is not None:
-                day_night.look, day_night.time = look, time_of_day
-            samples = []
-            for _ in range(80):
-                start = time.perf_counter()
-                game.draw()
-                samples.append((time.perf_counter() - start) * 1000)
-            samples = samples[10:]
-            print(
-                f"{label}: draw median {statistics.median(samples):.2f} ms, "
-                f"max {max(samples):.2f} ms"
-            )
+        )
+        best: dict[str, float] = {}
+        for _ in range(PERF_ROUNDS):
+            for label, look, time_of_day, active in cases:
+                for name in names:
+                    panel[name].active = name in active
+                if (
+                    look is None
+                ):  # the clouds back to their own opacity, as if it were off
+                    for cloud in panel["clouds"]:
+                        image = cloud.require_component(
+                            SpriteRenderer2D
+                        ).require_image()
+                        image.set_alpha(255)
+                if look is not None:
+                    day_night.look, day_night.time = look, time_of_day
+                samples = []
+                for _ in range(60):
+                    start = time.perf_counter()
+                    game.draw()
+                    samples.append((time.perf_counter() - start) * 1000)
+                median = statistics.median(samples[10:])
+                best[label] = min(best.get(label, median), median)
+        for label, median in best.items():
+            print(f"{label}: draw median {median:.2f} ms")
     finally:
         studio.close()
 

@@ -19,6 +19,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
+from gameplay import day_night
 from pygamine import AssetManager, Database, SaveStore
 from pygamine.util.localization import localization
 from util.paths import LANG_FOLDER
@@ -29,6 +30,14 @@ pygame.init()
 # set_resolution(); these tests construct game objects directly, with no
 # Application/Game involved, so they need their own.
 pygame.display.set_mode((1, 1))
+
+
+@pytest.fixture(autouse=True)
+def no_day_night_prototype(monkeypatch):
+    """The day and night prototype's environment variables may be set in the developer's shell:
+    no test may inherit them (a test that needs them sets them itself)."""
+    monkeypatch.delenv(day_night.ENV_LOOK, raising=False)
+    monkeypatch.delenv(day_night.ENV_SECONDS, raising=False)
 
 
 @pytest.fixture(scope="session")

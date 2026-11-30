@@ -4,7 +4,7 @@ from gameplay import day_night, stars
 
 
 def _strength(time: float) -> float:
-    return stars.strength_at_glow(day_night.glow_at(time))
+    return day_night.night_at(time)
 
 
 def test_no_stars_by_day_all_of_them_at_night():

@@ -1,6 +1,8 @@
 import pytest
 
 from gameplay import sky_bodies
+from gameplay.buildings import sprites
+from gameplay.tiles.tile import Tile
 from gameplay.sky_bodies import MOON_RISE, SUN_RISE
 
 
@@ -28,16 +30,41 @@ def test_bodies_slide_in_and_out_past_the_edges_and_overlap_briefly():
     assert sky_bodies.progress(0.76, MOON_RISE) > 0  # the moon is already coming up
 
 
-@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (800, 600)])
-def test_the_arc_is_relative_to_the_surface_and_clear_of_the_bottom(size):
-    width, height = size
+@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (1920, 1440)])
+def test_the_arc_spans_the_width_and_keeps_its_height_in_authored_pixels(size):
+    width, _height = size
     left = sky_bodies.position(0, size)
     top = sky_bodies.position(0.5, size)
     right = sky_bodies.position(1, size)
     assert left[0] == 0 and right[0] == pytest.approx(width)
     assert top[0] == pytest.approx(width / 2)
     assert top[1] < left[1] == pytest.approx(right[1])  # up in the middle
-    assert 0 < top[1] and left[1] < height / 2  # the HUD bar is at the bottom
+    # the same pixels on every canvas: the board does not move with the canvas height either
+    assert top[1] == pytest.approx(sky_bodies.position(0.5, (1920, 1080))[1])
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (1920, 1200), (1920, 1440)])
+def test_the_moon_with_its_glow_never_touches_a_building(size):
+    # The moon is drawn over the board, so its glow circle must miss the tallest building on
+    # every tile of the biggest board (selected: 10 px up).
+    tallest = sprites.tallest_world_height()
+    width = 60  # a sprite is about 50 px wide, plus its outline
+    rects = []
+    for row in range(1, 8):
+        for column in range(1, 8):
+            tile_x, tile_y = Tile.get_position(row, column)
+            rects.append((tile_x + 43, tile_y + 52 - tallest - 10, width, tallest + 10))
+    reach = (
+        sky_bodies.MOON_RADIUS
+        * sky_bodies.AUTHORED_HEIGHT
+        * sky_bodies.MOON_GLOW_FACTOR
+    )
+    for i in range(401):
+        x, y = sky_bodies.position(i / 400, size)
+        for left, top, w, h in rects:
+            nearest_x = min(max(x, left), left + w)
+            nearest_y = min(max(y, top), top + h)
+            assert (x - nearest_x) ** 2 + (y - nearest_y) ** 2 > reach**2, (size, x, y)
 
 
 def test_warmth_is_highest_on_the_horizon():
