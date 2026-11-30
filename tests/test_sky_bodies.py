@@ -30,20 +30,34 @@ def test_bodies_slide_in_and_out_past_the_edges_and_overlap_briefly():
     assert sky_bodies.progress(0.76, MOON_RISE) > 0  # the moon is already coming up
 
 
-@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (1920, 1440)])
-def test_the_arc_spans_the_width_and_keeps_its_height_in_authored_pixels(size):
+@pytest.mark.parametrize(
+    "size", [(1920, 1080), (1920, 1440), (2304, 1080), (2560, 1080)]
+)
+def test_the_arc_spans_the_canvas_with_its_top_over_the_authored_middle(size):
     width, _height = size
     left = sky_bodies.position(0, size)
     top = sky_bodies.position(0.5, size)
     right = sky_bodies.position(1, size)
-    assert left[0] == 0 and right[0] == pytest.approx(width)
-    assert top[0] == pytest.approx(width / 2)
+    assert right[0] - left[0] == pytest.approx(width)
+    assert top[0] == pytest.approx(sky_bodies.AUTHORED_WIDTH / 2)  # over the board
     assert top[1] < left[1] == pytest.approx(right[1])  # up in the middle
-    # the same pixels on every canvas: the board does not move with the canvas height either
+    # the same pixels on every canvas: the board does not move with the canvas size either
     assert top[1] == pytest.approx(sky_bodies.position(0.5, (1920, 1080))[1])
+    assert sky_bodies.position(0, (1920, 1080))[0] == 0
+    assert sky_bodies.position(1, (1920, 1080))[0] == pytest.approx(1920)
 
 
-@pytest.mark.parametrize("size", [(1920, 1080), (1920, 1200), (1920, 1440)])
+@pytest.mark.parametrize(
+    "size",
+    [
+        (1920, 1080),
+        (1920, 1200),
+        (1920, 1440),
+        (2304, 1080),
+        (2560, 1080),
+        (2560, 1440),
+    ],
+)
 def test_the_moon_with_its_glow_never_touches_a_building(size):
     # The moon is drawn over the board, so its glow circle must miss the tallest building on
     # every tile of the biggest board (selected: 10 px up).

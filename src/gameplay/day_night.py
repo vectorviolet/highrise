@@ -216,6 +216,14 @@ class DayNight:
         if self.look == "b":
             self._draw_lit(surface)
 
+    def draw_windows(self, surface: pygame.Surface) -> None:
+        """Look B's lit windows: bright, drawn after the dark (the `LitWindows` panel object
+        draws them after this one, so effects the panel draws after them, like the sell dust,
+        are over them)."""
+        glow = glow_at(self.time)
+        if self.look == "b" and glow > 0:
+            self.city.draw_windows(surface, glow)
+
     def _draw_overlay(self, surface: pygame.Surface) -> None:
         color, strength = overlay_at(self.time)
         if strength <= 0:
@@ -250,5 +258,13 @@ class DayNight:
         pygame.transform.smoothscale(self._light_map, size, self._full)
         self.city.flatten_bodies(self._full, ambient)
         surface.blit(self._full, (0, 0), special_flags=pygame.BLEND_MULT)
-        # The lit windows come after the dark: bright, not dimmed by the night.
-        self.city.draw_windows(surface, glow)
+
+
+class LitWindows:
+    """A panel object drawn right after the `DayNight` one: look B's lit windows."""
+
+    def __init__(self, day_night: DayNight) -> None:
+        self.day_night = day_night
+
+    def draw(self, surface: pygame.Surface) -> None:
+        self.day_night.draw_windows(surface)

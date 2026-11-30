@@ -110,6 +110,7 @@ def _drawn(look: str, time: float, color: tuple[int, int, int]) -> pygame.Surfac
     surface = pygame.Surface((200, 160))
     surface.fill(color)
     clock.draw(surface)
+    clock.draw_windows(surface)  # the panel's next object draws these
     return surface
 
 
@@ -188,6 +189,7 @@ def test_look_b_by_day_builds_no_light_map_and_lights_all_49_buildings_at_night(
     assert clock._light_map is None
     clock.time = 0.0
     clock.draw(surface)
+    clock.draw_windows(surface)
     assert _warm_pixels(surface, boxes[-1].rect) > 0
 
 
@@ -249,6 +251,28 @@ def test_window_light_fades_in_smoothly_with_no_step():
         surface = pygame.Surface((200, 160))
         surface.fill((200, 200, 200))
         clock.draw(surface)
+        clock.draw_windows(surface)
         values.append(pygame.transform.average_color(surface, BOX)[0])
     # The light changes by small steps only: nothing jumps in at a threshold.
     assert all(abs(b - a) <= 4 for a, b in zip(values, values[1:]))
+
+
+def test_the_windows_layer_draws_look_b_windows_after_the_tint_only_at_night():
+    from gameplay.day_night import LitWindows
+
+    clock = DayNight("b", 100.0, [_Box(BOX.copy())])
+    clock.paused = True
+    layer = LitWindows(clock)
+    for time, warm in ((0.0, True), (0.5, False)):
+        clock.time = time
+        surface = pygame.Surface((200, 160))
+        surface.fill((200, 200, 200))
+        clock.draw(surface)
+        assert _warm_pixels(surface, BOX) == 0  # the tint and light map draw none
+        layer.draw(surface)
+        assert (_warm_pixels(surface, BOX) > 0) is warm
+    clock.look = "a"
+    clock.time = 0.0
+    surface = pygame.Surface((200, 160))
+    layer.draw(surface)
+    assert _warm_pixels(surface, BOX) == 0

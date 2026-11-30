@@ -2,7 +2,10 @@
 
 Both follow the day's time (0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk): the sun crosses the
 sky from the left edge at dawn to the right edge at dusk, the moon does the same from dusk to
-dawn. Everything is relative to the surface size. The sun is drawn in the sky layer, under the
+dawn. The arc runs across the canvas, and up and down in pixels of the authored 1080 high layout
+(the board is drawn at fixed pixels of the authored 1920x1080 layout, not scaled or centered with
+the canvas, so the arc's top stays over the board's middle and its height never follows the canvas
+height). The sun is drawn in the sky layer, under the
 clouds and the board, so the day and night tint covers it like the rest of the scene. The moon is
 drawn after the tint (and the light map), so the night does not dim it; that puts it over the
 clouds, but its arc stays above the board (tests/test_sky_bodies.py checks it), and it is drawn
@@ -28,6 +31,7 @@ MAX_PROGRESS = 1.15
 # height, so the arc and the sizes are fractions of this height, not of the canvas (a taller
 # canvas would push the moon down into the buildings). Across it is the canvas width.
 AUTHORED_HEIGHT = 1080
+AUTHORED_WIDTH = 1920
 HORIZON = 0.46  # where a body is at the left and right edges
 PEAK = 0.13  # where it is at the top of its arc (the HUD bar is at the bottom)
 SUN_RADIUS = 0.05
@@ -59,10 +63,12 @@ def elevation(value: float) -> float:
 
 
 def position(value: float, size: tuple[int, int]) -> tuple[float, float]:
-    """The body's center at `progress` `value` on a canvas of `size`: across the width, and
-    up and down in pixels of the authored layout."""
+    """The body's center at `progress` `value` on a canvas of `size`: across the canvas (a
+    canvas is as wide as the authored layout or wider; the top of the arc stays over the
+    authored layout's middle, where the board is, on a wider one too), and up and down in pixels
+    of the authored layout."""
     return (
-        size[0] * value,
+        AUTHORED_WIDTH / 2 + (value - 0.5) * size[0],
         AUTHORED_HEIGHT * (HORIZON - (HORIZON - PEAK) * elevation(value)),
     )
 

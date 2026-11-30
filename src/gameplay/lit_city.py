@@ -13,6 +13,7 @@ Prototype code, like day_night.py: throw away or extend once the owner has picke
 
 import math
 import random
+from functools import cache
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -101,6 +102,7 @@ def key_of(building: LitBuilding) -> Key:
     return (building.age, building.level, building.door_side, building.is_booster)
 
 
+@cache
 def pool_shift(key: Key) -> float:
     """How far (pixels, full resolution) the building's pool moves toward its windows: a share
     of how far the windows' middle is from the sprite's middle. 0 without windows."""
@@ -129,6 +131,8 @@ class CityLights:
         self._pools: dict[int, pygame.Surface] = {}
         self._board: tuple[tuple, pygame.Surface] | None = None
         self._silhouettes: dict[Key, pygame.Surface] = {}
+        self._patches: dict[Key, pygame.Surface] = {}
+        self._patch_ambient: tuple[int, int, int] | None = None
         self._inverse: dict[Key, pygame.Surface] = {}
         self._visible: dict[int, tuple[tuple, pygame.Surface]] = {}
 
@@ -205,9 +209,18 @@ class CityLights:
     ) -> None:
         """Puts the plain ambient light over every building's body in `light` (the light map at
         the window's size), so the ground light never washes the walls."""
+        if (
+            ambient != self._patch_ambient
+        ):  # the patches are kept while the ambient holds
+            self._patches.clear()
+            self._patch_ambient = ambient
         for building in self.buildings:
-            patch = self._solid(key_of(building)).copy()
-            patch.fill((*ambient, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            key = key_of(building)
+            patch = self._patches.get(key)
+            if patch is None:
+                patch = self._solid(key).copy()
+                patch.fill((*ambient, 255), special_flags=pygame.BLEND_RGBA_MULT)
+                self._patches[key] = patch
             light.blit(patch, building.rect.topleft)
 
     # -- lit windows ----------------------------------------------------------------

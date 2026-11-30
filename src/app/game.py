@@ -18,7 +18,7 @@ from domain.player import Player
 from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
-from gameplay.day_night import DayNight
+from gameplay.day_night import DayNight, LitWindows
 from gameplay.sky_bodies import MOON, SUN, CloudFade, SkyBodies, SkyFill
 from gameplay.stars import Stars
 from gameplay.clouds.cloud_container import OneShotCloudAnimation, LoopingCloudAnimation
@@ -417,7 +417,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         """Puts the clouds, tiles, buildings and the sell effect in the game panel. The UI scale
         never reaches them."""
         # Prototype of issue #88, off unless HIGHRISE_DAYNIGHT is set (see gameplay/day_night.py).
-        # The sky, stars and sun go behind the clouds; the tint is drawn after the world and
+        # The sky, stars and sun go behind the clouds; the tint is drawn after the buildings and
         # before the HUD, so only the board is tinted; the moon comes after the tint.
         # Kept across New Game (the same time and look); only added to the panel again.
         if self.day_night is None:
@@ -440,12 +440,18 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.panel_manager.add_object("game", "clouds", clouds)
         self.panel_manager.add_object("game", "tiles", self.tilemap)
         self.panel_manager.add_object("game", "buildings", self.buildings)
+        if self.day_night is not None:
+            # The tint and light map over the board, then look B's lit windows over them (bright);
+            # the sell dust and the rest of the world's effects come after, over the windows.
+            self.panel_manager.add_object("game", "day_night", self.day_night)
+            self.panel_manager.add_object(
+                "game", "lit_windows", LitWindows(self.day_night)
+            )
         # With the world, so the toolbar, the cash display and panels stay on top.
         self.panel_manager.add_object(
             "game", "sell_effect", DustLayer(self.sell_effect)
         )
         if self.day_night is not None:
-            self.panel_manager.add_object("game", "day_night", self.day_night)
             # After the tint, so the night does not dim it; before the HUD.
             self.panel_manager.add_object(
                 "game", "moon", SkyBodies(self.day_night, MOON)

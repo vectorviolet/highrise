@@ -121,7 +121,15 @@ def perf() -> None:
         day_night.paused = True
         print(f"canvas {game.window.get_size()}, {len(game.buildings)} buildings")
         panel = game.panel_manager["game"]
-        names = ("sky", "stars", "sun", "cloud_fade", "day_night", "moon")
+        names = (
+            "sky",
+            "stars",
+            "sun",
+            "cloud_fade",
+            "day_night",
+            "lit_windows",
+            "moon",
+        )
         no_stars = tuple(n for n in names if n != "stars")
         cases = (
             ("off", None, 0.0, ()),

@@ -24,7 +24,8 @@ walls get none. The windows light up: the dark pane pixels of the window pieces 
 pane color in every material; doors and gates have the same color but reach the foot of the floor
 piece, so they are left out) are found once per sprite, at the offsets the sprite is composed at,
 and drawn warm yellow after the tint, so they are bright like the moon, and cut out wherever a
-building in front covers them. About one pane in five is dark, picked from a seed per building (the
+building in front covers them. The sell dust is drawn after them, so it is over the windows (and
+untinted by the night). About one pane in five is dark, picked from a seed per building (the
 order buildings appear in), so it never flickers. Both fade in with the window glow over dusk. A
 building with no window (levels 1 and 3, a door or a gate only) gets only its ground light, and
 boosters get nothing.
@@ -54,19 +55,20 @@ A sun and a moon, drawn in code (no assets), cross the sky in both looks: the su
 dawn to the right edge at dusk, the moon the same from dusk to dawn, both driven by the same time of
 day. The sun sits in the sky layer, under the clouds and the board, so the tint covers it. The moon
 is drawn after the tint and the light map (the owner wanted it bright), so it is over the board
-layer but under the HUD. The board is drawn at fixed pixels of the 1920x1080 layout whatever the
-canvas height, so the arcs and the sizes are in pixels of that layout (across the canvas width), not
-fractions of the canvas: on a taller canvas (16:10, 4:3) the moon does not sink into the buildings.
-A test checks the moon and its glow never touch a building on any tile of the biggest board at
-1920x1080, 1920x1200 and 1920x1440. The sun is a flat disc with a soft glow, warmer, orange and larger
+layer but under the HUD. The board is drawn at fixed pixels of the authored 1920x1080 layout (it is
+not scaled or centered with the canvas), so the arc runs across the canvas, and up and down in
+pixels of the authored 1080 layout, with its top over the authored middle where the board is: on a
+taller or wider canvas (16:10, 4:3, 21:9) the moon does not cross the buildings. A test checks the
+moon and its glow never touch a building on any tile of the biggest board at 1920x1080, 1920x1200,
+1920x1440, 2304x1080, 2560x1080 and 2560x1440. The sun is a flat disc with a soft glow, warmer, orange and larger
 near the horizon; the moon is a pale disc with a few craters and a bluish glow. The moon is not tinted.
 
 Stars twinkle at night in both looks. They fade in over dusk and out over dawn with the night strength
 (none by day), so F7 and F8 move them too (F6 pauses). They are drawn right after the sky color, under the sun, the
 board and the moon, and the night tint covers them like the rest of the scene. On the dark sky that
 reads well, so they are not drawn after the tint (that would put them over the board). About 100 at
-1920x1080 (the count follows the window area), from a fixed seed, as fractions of the canvas, above
-the HUD bar; mostly tiny, a few small, and a few big four-point sparkles. Each star pulses smoothly
+1920x1080 (the count follows the canvas width only; the height used is the authored one), from a fixed seed,
+placed across the canvas width and in the authored height, above the HUD bar; mostly tiny, a few small, and a few big four-point sparkles. Each star pulses smoothly
 with its own phase, speed and depth in real time (so they keep twinkling while the clock is paused),
 and a few sparkle brighter now and then. Three moments of the night sky, 0, 1.5 and 3 seconds after
 the start (look A):
@@ -80,9 +82,8 @@ in look B (full resolution, enlarged):
 
 Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (the best
 of four interleaved medians; a laptop slows under a long load, so compare only within this list):
-no prototype 1.7 ms, look A at night with stars 5.9 ms, look B at night without stars 10.0 ms, look
-B at night with stars 10.4 ms, look B by day 4.4 ms (the sun's glow and the clouds; the lights draw
-nothing by day).
+no prototype 1.7 ms, look A at night with stars 5.7 ms, look B at night without stars 9.4 ms, look
+B at night with stars 10.0 ms, look B by day 1.8 ms (the lights draw nothing by day).
 
 ## Try it
 
