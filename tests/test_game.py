@@ -21,10 +21,11 @@ from app.game_persistence import GameSettings
 from domain.player import Player
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
+from gameplay.day_night import START_TIME, STEP, DayNight
 from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
-from pygamine import TextObject, Transform, VersionLabel
+from pygamine import PanelManager, TextObject, Transform, VersionLabel
 from pygamine.util.localization import localization
 from ui.dust_effect import DustBursts, DustConfig
 from ui.floating_text import FloatingTextConfig, FloatingTexts
@@ -746,6 +747,22 @@ def test_handle_event_dispatches_to_the_current_panels_handler(assets):
     game.handle_event(event)
 
     assert handler.calls == [(event,)]
+
+
+def test_day_night_keys_reach_the_prototype_once_through_the_game_panel(assets):
+    game = make_game(assets, size=3)
+    game.panel_manager = PanelManager({})  # the real one: it dispatches to its objects
+    game.panel_manager.open_panel("game")
+    game.mouse = SimpleNamespace(position=(0, 0))
+    game.menu_controllers = {}
+    game.handlers = {}
+    game.day_night = DayNight("a", 100.0, [])
+    game.panel_manager.add_object("game", "day_night", game.day_night)
+
+    game.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(0, 0)))
+    game.handle_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_F8))
+
+    assert game.day_night.time == pytest.approx(START_TIME + STEP)
 
 
 def test_add_building_assigns_payout_before_the_first_update(assets):

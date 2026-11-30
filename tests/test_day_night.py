@@ -134,3 +134,14 @@ def test_day_leaves_the_scene_alone_in_both_looks():
         surface = _drawn(look, 0.5, (123, 200, 50))
         assert surface.get_at((100, 84))[:3] == (123, 200, 50)
         assert surface.get_at((5, 150))[:3] == (123, 200, 50)
+
+
+def test_the_full_size_buffer_follows_a_surface_whose_quarter_size_is_the_same():
+    clock = DayNight("b", 100.0, [])
+    clock.paused = True
+    clock.time = 0.0
+    for size in ((1366, 768), (1364, 768)):  # both 341x192 at a quarter
+        surface = pygame.Surface(size)
+        surface.fill((200, 200, 200))
+        clock.draw(surface)  # a stale buffer of the other size would raise or mis-scale
+        assert clock._full is not None and clock._full.get_size() == size

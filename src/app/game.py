@@ -601,8 +601,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
 
     def handle_event(self, event: pygame.Event) -> None:
         super().handle_event(event)
-        if self.day_night is not None and self.panel_manager.current_panel == "game":
-            self.day_night.handle_event(event)
         self.panel_manager.handle_event(event, self.mouse.position)
 
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):

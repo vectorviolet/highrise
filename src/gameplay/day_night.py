@@ -177,7 +177,10 @@ class DayNight:
         parsed = parse_env(environ)
         return None if parsed is None else cls(parsed[0], parsed[1], buildings)
 
-    def handle_event(self, event: pygame.event.Event) -> None:
+    def handle_event(
+        self, event: pygame.event.Event, mouse_position: object = None
+    ) -> None:
+        """Called by the panel (its objects get every event and the mouse position)."""
         if event.type != pygame.KEYUP:
             return
         if event.key == pygame.K_F6:
@@ -225,6 +228,7 @@ class DayNight:
         small = (size[0] // LIGHT_MAP_SCALE, size[1] // LIGHT_MAP_SCALE)
         if self._light_map is None or self._light_map.get_size() != small:
             self._light_map = pygame.Surface(small)
+        if self._full is None or self._full.get_size() != size:
             self._full = pygame.Surface(size)
         assert self._full is not None
         self._light_map.fill(ambient_at(self.time))

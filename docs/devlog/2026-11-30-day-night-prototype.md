@@ -1,5 +1,5 @@
 # Day and night cycle: prototype
-<!-- index | refs: #88 | area: Visuals -->
+<!-- index | refs: #88, PR #122 | area: Visuals -->
 
 **Date:** 2026-11-30 · **Area:** Visuals · **Issue:** [#88](https://github.com/vectorviolet/highrise/issues/88) · **Status:** PROTOTYPE, nothing decided
 
@@ -63,5 +63,4 @@ multiply-only tint (turns the sky green at dusk).
 ## Result
 
 A throwaway prototype in `src/gameplay/day_night.py`, hooked into the game panel between the world
-and the HUD in `Game.add_world_objects`. Delete the module, that hook and the key forwarding in
-`Game.handle_event` to remove it.
+and the HUD in `Game.add_world_objects`. Delete the module and that hook to remove it (the panel passes it the key events).
