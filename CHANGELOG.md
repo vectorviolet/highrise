@@ -9,6 +9,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The mouse cursor is now pygamine's hardware cursor: no frame of lag behind the mouse, the same size relative to the window as before (32 px at 1920 wide), and the click point is exactly on the pointer's tip (it was a few pixels up and left of it). In the browser it is still drawn by the game. The `cursor_size` setting is gone ([devlog](docs/devlog/2026-11-30-hardware-cursor.md)).
 - A small version label (`v1.1.0` in a release, `v1.1.0-dev` from source) in the bottom-right corner of every menu page, never on the board. The DISPLAY page has a VERSION LABEL row (on by default, saved at once) and its reset button, now RESET UI, resets it too ([PR #116](https://github.com/vectorviolet/highrise/pull/116), [devlog](docs/devlog/2026-11-29-version-label.md)).
 - F11 shows a small label naming the new window mode, on desktop and in the browser (where F11 asks the browser for fullscreen). In the browser the first frame also shows "Progress is saved in this browser. Private windows don't keep it." (also in Turkish), and the storage warnings (unavailable, or an unreadable save that was kept) moved from a box at the top of the page into the same bottom-center slot (one message at a time, the newest wins). A warning that still applies is shown again after a save, at most once a minute, and disappears when it stops applying ([PR #116](https://github.com/vectorviolet/highrise/pull/116), [devlog](docs/devlog/2026-11-29-version-label.md)).
 

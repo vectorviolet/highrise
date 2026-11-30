@@ -32,7 +32,6 @@ from pygamine import PanelManager
 from pygamine import SplashScreen, standard_splash_media
 from pygamine import Transform
 from pygamine import GameAudio
-from pygamine import StateObject
 from pygamine import (
     make_animated_factory,
     make_factory,
@@ -65,6 +64,11 @@ WEB_MAX_CATCH_UP_MS = 50
 WINDOW_ICON = resource_path("assets", "images", "icon", "icon_64.png")
 # The version label sits on the yellow menus: 0-255, faded but readable (#1E1D3B over yellow).
 VERSION_LABEL_OPACITY = 190
+
+# The cursor's only state, and its hotspot: the pixel of cursor.png (32x32) at the
+# pointer's rounded tip, the first fully opaque pixel inside the outline's corner.
+CURSOR_STATE = "pointer"
+CURSOR_HOTSPOT = (3, 3)
 
 # Manifest key of the background music. Optional: without it the game plays
 # no music and hides the music volume control (it would control nothing --
@@ -188,7 +192,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         audio = self.settings["audio"]
         ui = self.settings["ui"]
 
-        self.cursor_size = tuple(ui["cursor_size"])
         self.odometer = Odometer(ui["cash_roll_ms"])
         self.shown_money = 0
         self.floating_text_config = FloatingTextConfig.from_dict(
@@ -330,6 +333,17 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             # more height than 16:9): lay them out again against this one.
             self.rebuild_panels()
 
+    def register_cursor(self, *, software: bool | None = None) -> None:
+        """Registers the one cursor state and activates it: pygamine's hardware cursor
+        (`software=None` keeps its default: hardware on desktop, drawn by `Mouse.draw()`
+        in the browser). The default fractional scaling keeps the on-screen size relative to the
+        window, like the old sprite."""
+        self.mouse.set_cursors(
+            {CURSOR_STATE: (self.assets.image_path("cursor"), CURSOR_HOTSPOT)},
+            software=software,
+            initial=CURSOR_STATE,
+        )
+
     def _prepare_run(self) -> None:
         # Application.run() would call this itself, but this project needs
         # menu/panel/audio setup interleaved between the splash and the
@@ -342,14 +356,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if self.skip_intro or web.is_web():
             self.splash = None
         self.show_splash()
-        self.mouse.set_cursor_visible(False)
-        self.mouse.set_cursor_image(
-            StateObject(
-                pos=(0, 0),
-                size=self.cursor_size,
-                image_path=self.assets.image_path("cursor"),
-            )
-        )
+        self.register_cursor()
 
         self.load_data()
         self.tile_selector.tilemap = self.tilemap
