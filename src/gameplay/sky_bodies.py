@@ -2,9 +2,11 @@
 
 Both follow the day's time (0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk): the sun crosses the
 sky from the left edge at dawn to the right edge at dusk, the moon does the same from dusk to
-dawn. Everything is relative to the surface size, and they are drawn in the sky layer, under the
-clouds and the board. The day and night tint is drawn over them afterwards, like over the rest of
-the scene.
+dawn. Everything is relative to the surface size. The sun is drawn in the sky layer, under the
+clouds and the board, so the day and night tint covers it like the rest of the scene. The moon is
+drawn after the tint (and the light map), so the night does not dim it; that puts it over the
+clouds, but its arc stays above the board (tests/test_sky_bodies.py checks it), and it is drawn
+before the HUD.
 """
 
 import math
@@ -80,23 +82,37 @@ def _glow_disc(
 class _Clock(Protocol):
     time: float
 
+    def advance(self, now_ms: int) -> None: ...
+
+
+SUN = "sun"
+MOON = "moon"
+
 
 class SkyBodies:
-    """A panel object: draws the sun and the moon behind the clouds."""
+    """A panel object: draws the sun or the moon (`which`) on its arc."""
 
-    def __init__(self, clock: _Clock) -> None:
+    def __init__(self, clock: _Clock, which: str) -> None:
+        assert which in (SUN, MOON)
         self.clock = clock
+        self.which = which
         self._cache: dict[tuple, pygame.Surface] = {}
 
     def draw(self, surface: pygame.Surface) -> None:
+        # The first thing drawn each frame (the sun) moves the clock; the tint and the moon,
+        # drawn later in the frame, find it already moved (advancing twice in a frame changes
+        # nothing), so everything shows the same time.
+        self.clock.advance(pygame.time.get_ticks())
+        rise, make = (
+            (SUN_RISE, self._sun) if self.which == SUN else (MOON_RISE, self._moon)
+        )
+        value = progress(self.clock.time, rise)
+        if value is None:
+            return
         size = surface.get_size()
-        for rise, make in ((SUN_RISE, self._sun), (MOON_RISE, self._moon)):
-            value = progress(self.clock.time, rise)
-            if value is None:
-                continue
-            body = make(value, size[1])
-            x, y = position(value, size)
-            surface.blit(body, body.get_rect(center=(round(x), round(y))))
+        body = make(value, size[1])
+        x, y = position(value, size)
+        surface.blit(body, body.get_rect(center=(round(x), round(y))))
 
     def _sun(self, value: float, height: int) -> pygame.Surface:
         level = round(sun_warmth(value) * (WARMTH_LEVELS - 1))
@@ -119,7 +135,7 @@ class SkyBodies:
         key = ("moon", radius)
         if key not in self._cache:
             glow = round(radius * 2.2)
-            moon = _glow_disc(radius, glow, MOON_GLOW, 170)
+            moon = _glow_disc(radius, glow, MOON_GLOW, 120)
             center = (glow, glow)
             pygame.draw.circle(moon, MOON_COLOR, center, radius)
             for dx, dy, size in (

@@ -74,10 +74,11 @@ def perf() -> None:
             ("B day", "b", 0.5),
         ):
             if look is None:
-                game.panel_manager["game"]["day_night"].active = False
-                day_night.paused = True
+                for name in ("day_night", "sun", "moon"):
+                    game.panel_manager["game"][name].active = False
             else:
-                game.panel_manager["game"]["day_night"].active = True
+                for name in ("day_night", "sun", "moon"):
+                    game.panel_manager["game"][name].active = True
                 day_night.look, day_night.time = look, time_of_day
             samples = []
             for _ in range(80):

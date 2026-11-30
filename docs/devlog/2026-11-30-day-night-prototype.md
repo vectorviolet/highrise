@@ -17,7 +17,7 @@ buildings); the HUD is never tinted. A time of day (0 = midnight, 0.25 dawn, 0.5
 drives a color overlay and a window glow strength. The overlay is laid over the scene with an
 opacity (a multiply turned the cyan sky green at dusk). Look B adds a light map: a darker ambient
 color plus a cached soft warm disc added per building, drawn at a quarter of the resolution and
-scaled up, multiplied onto the scene. One light per building, 48 at most.
+scaled up, multiplied onto the scene. One light per building.
 
 Look A is the tint only. Look B is the tint plus window glow. All pictures are real captures of
 the same seeded 6x6 board at 1920x1080 (`scripts/capture_day_night.py`).
@@ -34,18 +34,18 @@ the same seeded 6x6 board at 1920x1080 (`scripts/capture_day_night.py`).
 
 A sun and a moon, drawn in code (no assets), cross the sky in both looks: the sun from the left edge at
 dawn to the right edge at dusk, the moon the same from dusk to dawn, both driven by the same time of
-day. They sit in the sky layer, under the clouds and the board, and the arc stays in the upper half
+day. The sun sits in the sky layer, under the clouds and the board. The moon is drawn after the tint and the light map (the owner wanted it bright), so it is over the clouds but still under the HUD, and its arc stays above the board. The arcs stay in the upper half
 so the HUD bar is never touched; all sizes and positions are fractions of the window size. The sun
 is a flat disc with a soft glow, warmer, orange and larger near the horizon; the moon is a pale disc
-with a few craters and a bluish glow. The tint is drawn over them like over the rest of the board,
-so the moon is dim at night. No stars. Checked at 1280x720 and 1920x1080.
+with a few craters and a bluish glow. The tint covers the sun like the rest of the board; the moon is not tinted. No stars. Checked at 1280x720 and 1920x1080.
 
 Day is identical in both looks (the clear, untinted game). The glow is placed on each building's
 sprite as a whole, not on its actual windows, and it also lights the sky behind a building; both are
 things to refine only if the owner picks look B.
 
-Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (median):
-no prototype 1.0 ms, look A at night 2.5 ms, look B at night 4.6 ms.
+Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (median, sun and moon included;
+the machine was busier than for the first numbers, so compare only within this list): no prototype
+2.1 ms, look A at night 5.3 ms, look B at night 9.0 ms, look B by day 2.1 ms (nothing to draw).
 
 ## Try it
 
@@ -62,7 +62,7 @@ look. It starts at dawn.
 
 None yet. Left for the owner: which look (or neither), and the issue's open questions: the length
 of a day, whether it affects play, whether the time is saved, a settings toggle and how dark the
-night may get, boosters glowing, stars and a moon, tinting the UI, and which time of day the
+night may get, boosters glowing, stars, whether to keep the sun and moon, tinting the UI, and which time of day the
 screenshots and the README GIF show.
 
 ## Rejected alternatives

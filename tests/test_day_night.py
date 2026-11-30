@@ -79,13 +79,13 @@ def _key(key: int) -> pygame.event.Event:
 
 
 def test_clock_advances_by_real_time_and_pauses():
-    clock = DayNight("a", 100.0, [])
+    clock = DayNight("a", 1.0, [])  # a 1 s day
     clock.advance(1000)
-    clock.advance(11000)  # 10 s of a 100 s day
-    assert clock.time == pytest.approx(START_TIME + 0.1)
+    clock.advance(1050)  # 50 ms of it
+    assert clock.time == pytest.approx(START_TIME + 0.05)
     clock.handle_event(_key(pygame.K_F6))
-    clock.advance(21000)
-    assert clock.time == pytest.approx(START_TIME + 0.1)
+    clock.advance(1100)
+    assert clock.time == pytest.approx(START_TIME + 0.05)
 
 
 def test_keys_step_the_time_and_switch_the_look():
@@ -145,3 +145,43 @@ def test_the_full_size_buffer_follows_a_surface_whose_quarter_size_is_the_same()
         surface.fill((200, 200, 200))
         clock.draw(surface)  # a stale buffer of the other size would raise or mis-scale
         assert clock._full is not None and clock._full.get_size() == size
+
+
+def test_time_spent_away_from_the_board_is_not_added():
+    clock = DayNight("a", 100.0, [])
+    clock.advance(1000)
+    clock.advance(600_000)  # ten minutes in a menu, then the board is drawn again
+    assert clock.time == pytest.approx(START_TIME + day_night.MAX_STEP_MS / 1000 / 100)
+
+
+def test_the_sky_and_the_tint_of_one_frame_show_the_same_time(monkeypatch):
+    from gameplay.sky_bodies import SkyBodies
+
+    clock = DayNight("a", 100.0, [])
+    clock.advance(0)
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: 50)
+    surface = pygame.Surface((200, 160))
+    SkyBodies(clock, "sun").draw(surface)  # the first thing drawn moves the clock
+    after_sky = clock.time
+    clock.draw(surface)  # the tint, drawn later in the same frame
+    assert after_sky == pytest.approx(START_TIME + 0.05 / 100)
+    assert clock.time == after_sky
+
+
+def test_look_b_by_day_builds_no_light_map_and_lights_all_49_buildings_at_night():
+    boxes = [
+        _Box(pygame.Rect(12 * i, 20, 8, 10)) for i in range(49)
+    ]  # a full 7x7 board
+    clock = DayNight("b", 100.0, boxes)
+    clock.paused = True
+    clock.time = 0.5
+    surface = pygame.Surface((600, 160))
+    surface.fill((90, 90, 90))
+    clock.draw(surface)
+    assert clock._light_map is None
+    clock.time = 0.0
+    clock.draw(surface)
+    last = boxes[-1].rect
+    assert surface.get_at((last.centerx, last.y + 4)) != surface.get_at(
+        (last.centerx, 120)
+    )

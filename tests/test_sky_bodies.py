@@ -43,3 +43,14 @@ def test_the_arc_is_relative_to_the_surface_and_clear_of_the_bottom(size):
 def test_warmth_is_highest_on_the_horizon():
     assert sky_bodies.sun_warmth(0) == pytest.approx(1)
     assert sky_bodies.sun_warmth(0.5) == pytest.approx(0)
+
+
+def test_the_moon_arc_stays_above_the_board():
+    # The tilemap's top corner is at 354/1080 of the height and its widest part is lower still.
+    # While the moon is over the board's width (x from 26% to 74%) its disc stays above that.
+    size = (1920, 1080)
+    for i in range(101):
+        value = i / 100
+        x, y = sky_bodies.position(value, size)
+        if 0.26 * size[0] <= x <= 0.74 * size[0]:
+            assert y + sky_bodies.MOON_RADIUS * size[1] < 354

@@ -25,6 +25,9 @@ LOOKS = ("a", "b")
 # Time of day is a fraction of a day: 0 is midnight, 0.25 dawn, 0.5 noon, 0.75 dusk.
 START_TIME = 0.25
 STEP = 1 / 8
+# The clock only advances while the board is drawn: after a menu, the time spent away is dropped
+# (a frame never moves it by more than this).
+MAX_STEP_MS = 100
 
 Color = tuple[int, int, int]
 
@@ -48,7 +51,6 @@ KEYS: tuple[tuple[float, Color, float, float], ...] = (
 AMBIENT_DARKEN = 0.45
 LIGHT_COLOR: Color = (255, 196, 110)
 LIGHT_MAP_SCALE = 4  # the light map is this much smaller than the scene
-MAX_LIGHTS = 48
 GLOW_LEVELS = 8  # glow strengths the cached gradients are quantized to
 
 
@@ -193,11 +195,11 @@ class DayNight:
             self.look = LOOKS[(LOOKS.index(self.look) + 1) % len(LOOKS)]
 
     def advance(self, now_ms: int) -> None:
-        """Moves the clock by the real time since the last call (nothing while paused)."""
+        """Moves the clock by the real time since the last call (nothing while paused, at most
+        MAX_STEP_MS at once). Calling it again with the same time changes nothing."""
         if self._last_ms is not None and not self.paused:
-            self.time = (
-                self.time + (now_ms - self._last_ms) / 1000 / self.day_seconds
-            ) % 1
+            step_ms = min(max(now_ms - self._last_ms, 0), MAX_STEP_MS)
+            self.time = (self.time + step_ms / 1000 / self.day_seconds) % 1
         self._last_ms = now_ms
 
     def draw(self, surface: pygame.Surface) -> None:
@@ -224,6 +226,9 @@ class DayNight:
         return self._cache[key]
 
     def _draw_lit(self, surface: pygame.Surface) -> None:
+        glow = glow_at(self.time)
+        if glow <= 0:
+            return  # by day the ambient is white and no window glows: nothing to draw
         size = surface.get_size()
         small = (size[0] // LIGHT_MAP_SCALE, size[1] // LIGHT_MAP_SCALE)
         if self._light_map is None or self._light_map.get_size() != small:
@@ -232,9 +237,8 @@ class DayNight:
             self._full = pygame.Surface(size)
         assert self._full is not None
         self._light_map.fill(ambient_at(self.time))
-        glow = glow_at(self.time)
         if glow > 0.02:
-            for building in list(self.buildings)[:MAX_LIGHTS]:
+            for building in self.buildings:
                 rect = building.rect
                 radius = max(rect.width, rect.height) * 3 // 5 // LIGHT_MAP_SCALE
                 light = self._gradient(max(radius, 4), glow)
