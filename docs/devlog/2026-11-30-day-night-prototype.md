@@ -20,15 +20,25 @@ color plus a cached soft warm disc added per building, drawn at a quarter of the
 scaled up, multiplied onto the scene. One light per building, 48 at most.
 
 Look A is the tint only. Look B is the tint plus window glow. All pictures are real captures of
-the same seeded 6x6 board (`scripts/capture_day_night.py`).
+the same seeded 6x6 board at 1920x1080 (`scripts/capture_day_night.py`).
 
 <table>
 <tr><th></th><th>A: tint only</th><th>B: tint plus window glow</th></tr>
 <tr><td>Dawn</td><td><img src="img/88-day-night/dawn-tint.jpg" width="400"></td><td><img src="img/88-day-night/dawn-tint-glow.jpg" width="400"></td></tr>
+<tr><td>Morning (sun partway up)</td><td><img src="img/88-day-night/morning-tint.jpg" width="400"></td><td><img src="img/88-day-night/morning-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Day</td><td><img src="img/88-day-night/day-tint.jpg" width="400"></td><td><img src="img/88-day-night/day-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Dusk</td><td><img src="img/88-day-night/dusk-tint.jpg" width="400"></td><td><img src="img/88-day-night/dusk-tint-glow.jpg" width="400"></td></tr>
-<tr><td>Night</td><td><img src="img/88-day-night/night-tint.jpg" width="400"></td><td><img src="img/88-day-night/night-tint-glow.jpg" width="400"></td></tr>
+<tr><td>Night (moon at the top)</td><td><img src="img/88-day-night/night-tint.jpg" width="400"></td><td><img src="img/88-day-night/night-tint-glow.jpg" width="400"></td></tr>
+<tr><td>Late night (moon partway down)</td><td><img src="img/88-day-night/late-night-tint.jpg" width="400"></td><td><img src="img/88-day-night/late-night-tint-glow.jpg" width="400"></td></tr>
 </table>
+
+A sun and a moon, drawn in code (no assets), cross the sky in both looks: the sun from the left edge at
+dawn to the right edge at dusk, the moon the same from dusk to dawn, both driven by the same time of
+day. They sit in the sky layer, under the clouds and the board, and the arc stays in the upper half
+so the HUD bar is never touched; all sizes and positions are fractions of the window size. The sun
+is a flat disc with a soft glow, warmer, orange and larger near the horizon; the moon is a pale disc
+with a few craters and a bluish glow. The tint is drawn over them like over the rest of the board,
+so the moon is dim at night. No stars. Checked at 1280x720 and 1920x1080.
 
 Day is identical in both looks (the clear, untinted game). The glow is placed on each building's
 sprite as a whole, not on its actual windows, and it also lights the sky behind a building; both are
@@ -62,5 +72,5 @@ multiply-only tint (turns the sky green at dusk).
 
 ## Result
 
-A throwaway prototype in `src/gameplay/day_night.py`, hooked into the game panel between the world
-and the HUD in `Game.add_world_objects`. Delete the module and that hook to remove it (the panel passes it the key events).
+A throwaway prototype in `src/gameplay/day_night.py` (and `sky_bodies.py` for the sun and moon), hooked into the game panel between the world
+and the HUD in `Game.add_world_objects`. Delete the two modules and that hook to remove it (the panel passes it the key events).

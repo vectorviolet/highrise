@@ -19,6 +19,7 @@ from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
 from gameplay.day_night import DayNight
+from gameplay.sky_bodies import SkyBodies
 from gameplay.clouds.cloud_container import OneShotCloudAnimation, LoopingCloudAnimation
 from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
@@ -414,6 +415,14 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
     def add_world_objects(self) -> None:
         """Puts the clouds, tiles, buildings and the sell effect in the game panel. The UI scale
         never reaches them."""
+        # Prototype of issue #88, off unless HIGHRISE_DAYNIGHT is set (see gameplay/day_night.py).
+        # The sun and moon go in the sky, under the clouds; the tint is drawn after the world
+        # and before the HUD, so only the board is tinted.
+        self.day_night = DayNight.from_env(os.environ, self.buildings)
+        if self.day_night is not None:
+            self.panel_manager.add_object(
+                "game", "sky_bodies", SkyBodies(self.day_night)
+            )
         self.panel_manager.add_object(
             "game", "clouds", LoopingCloudAnimation(self.cloud_count, self.size)
         )
@@ -423,9 +432,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.panel_manager.add_object(
             "game", "sell_effect", DustLayer(self.sell_effect)
         )
-        # Prototype of issue #88, off unless HIGHRISE_DAYNIGHT is set (see gameplay/day_night.py).
-        # Drawn after the world and before the HUD, so only the board is tinted.
-        self.day_night = DayNight.from_env(os.environ, self.buildings)
         if self.day_night is not None:
             self.panel_manager.add_object("game", "day_night", self.day_night)
 

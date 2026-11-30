@@ -21,7 +21,14 @@ os.environ["HIGHRISE_DAYNIGHT"] = (
 
 import capture_readme as cr  # noqa: E402  (this script sits next to it, so it is importable)
 
-PHASES = {"dawn": 0.27, "day": 0.5, "dusk": 0.74, "night": 0.0}
+PHASES = {
+    "dawn": 0.27,
+    "morning": 0.36,  # the sun partway up
+    "day": 0.5,
+    "dusk": 0.74,
+    "night": 0.0,  # the moon at the top
+    "late-night": 0.9,  # the moon partway down
+}
 LOOKS = {"a": "tint", "b": "tint-glow"}
 
 
@@ -92,7 +99,12 @@ def main() -> None:
         "--out", type=Path, default=cr.ROOT / "docs/devlog/img/88-day-night"
     )
     parser.add_argument("--perf", action="store_true")
+    parser.add_argument(
+        "--size", default="1920x1080", help="canvas size to capture at, WxH"
+    )
     args = parser.parse_args()
+    width, height = (int(part) for part in args.size.split("x"))
+    cr.RESOLUTION = (width, height)
     from pygamine import Database, SaveStore
 
     with tempfile.TemporaryDirectory() as temp:
