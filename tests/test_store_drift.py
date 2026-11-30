@@ -4,6 +4,9 @@ are pygamine's (`StoreDriftChecks`); this file adds what the saved page says. It
 compare the saved page with store.yaml: the live page changes when the owner pastes, and
 store.yaml edits must not be blocked by an old copy."""
 
+import re
+import subprocess
+
 import pytest
 from pygamine.devtools import store_drift
 from pygamine.devtools.store_testing import StoreDriftChecks
@@ -37,3 +40,23 @@ class TestStoreDrift(StoreDriftChecks):
             "Place. Merge. Rise. Highrise is an isometric city-builder"
         )
         assert "https://github.com/vectorviolet/highrise" in page["links"]
+
+
+def test_the_drift_workflow_is_pinned_to_the_submodule_commit():
+    """A pygamine bump must move the workflow's ref and `pygamine-ref` with the submodule."""
+    listing = subprocess.run(
+        ["git", "ls-files", "--stage", "src/pygamine"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if listing.returncode != 0 or not listing.stdout:
+        pytest.skip("not a git checkout with the pygamine submodule")
+    gitlink = listing.stdout.split()[1]
+    text = (ROOT / ".github" / "workflows" / "store-drift.yml").read_text(
+        encoding="utf-8"
+    )
+    uses = re.search(r"store-drift\.yml@(\S+)", text)
+    ref = re.search(r"^\s*pygamine-ref:\s*(\S+)", text, re.MULTILINE)
+    assert uses and ref
+    assert uses.group(1) == ref.group(1) == gitlink

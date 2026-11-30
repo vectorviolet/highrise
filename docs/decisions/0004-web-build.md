@@ -9,9 +9,9 @@
 
 Chokepoint already runs in desktop browsers through pygbag 0.9.3. Highrise uses the same engine,
 but its startup opens a SQLite database, loads its board and builds panels before the loop, and
-browser filesystem writes disappear when the page reloads. The build recipe here is a fork of
+browser filesystem writes disappear when the page reloads. The build recipe here was a fork of
 Chokepoint's (`scripts/build_web.py`, `web/template.tmpl`, the itch.io limit check in
-`release.yml`, `util/web.py`); a fix to one should be checked against the other.
+`release.yml`, `util/web.py`). Since then all games share pygamine's web build (see "Later").
 
 ## Decision
 
@@ -25,7 +25,7 @@ Chokepoint's (`scripts/build_web.py`, `web/template.tmpl`, the itch.io limit che
   cannot be read is kept until an explicit New Game. Because a closed tab raises no QUIT, the
   board saves 2 s after each build, sell, move, merge, NEXT AGE or expand, on ESC, and every
   10 s while the board is open if money or the board changed (payouts). One notice says when
-  nothing survives a reload: a probe of localStorage (`util/web.storage_available`, since
+  nothing survives a reload: a probe of localStorage (first `util/web.storage_available`, now `pygamine.web.storage_available()`, since
   blocked storage makes `SaveStore` fall back to memory) and a read-back after each save
   (a refused write).
 - **Music:** `bg.mp3` became `bg.ogg` everywhere (the same CC BY 3.0 track; CC BY 3.0 section 3
