@@ -1,7 +1,7 @@
 # Hardware cursor
-<!-- index | refs: #118 | area: UI -->
+<!-- index | refs: #118, PR #120 | area: UI -->
 
-**Date:** 2026-11-30 · **Area:** UI · **Issue:** [#118](https://github.com/vectorviolet/highrise/issues/118) · **Engine ADR:** pygamine [0011](https://github.com/vectorviolet/pygamine/blob/main/docs/decisions/0011-hardware-cursor-states.md)
+**Date:** 2026-11-30 · **Area:** UI · **Issue:** [#118](https://github.com/vectorviolet/highrise/issues/118) · **PR:** [#120](https://github.com/vectorviolet/highrise/pull/120) · **Engine ADR:** pygamine [0011](https://github.com/vectorviolet/pygamine/blob/main/docs/decisions/0011-hardware-cursor-states.md)
 
 ## Context
 
