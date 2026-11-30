@@ -21,6 +21,7 @@ os.environ["HIGHRISE_DAYNIGHT"] = (
 
 import capture_readme as cr  # noqa: E402  (this script sits next to it, so it is importable)
 
+STRIP_SECONDS = (0.0, 1.5, 3.0)  # real seconds between the frames of the twinkle strip
 PHASES = {
     "dawn": 0.27,
     "morning": 0.36,  # the sun partway up
@@ -54,8 +55,29 @@ def capture(out: Path) -> None:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 image.save(path, quality=90, optimize=True)
                 print(f"Captured {path}")
+        twinkle_strip(studio, out)
     finally:
         studio.close()
+
+
+def twinkle_strip(studio: "cr.Studio", out: Path) -> None:
+    """The night sky at three moments (look A, the moon's corner and all), stacked."""
+    day_night = studio.game.day_night
+    assert day_night is not None
+    day_night.look, day_night.time = "a", 0.0
+    rows = []
+    for seconds in STRIP_SECONDS:
+        studio.now_ms += round(seconds * 1000)
+        frame = studio.shot()
+        rows.append(frame.crop((0, 0, frame.width, frame.height * 4 // 14)))
+    strip = cr.Image.new("RGB", (rows[0].width, sum(r.height for r in rows)))
+    top = 0
+    for row in rows:
+        strip.paste(row, (0, top))
+        top += row.height
+    path = out / "twinkle-strip.jpg"
+    cr.resized(strip, cr.DEVLOG_WIDTH).save(path, quality=90, optimize=True)
+    print(f"Captured {path}")
 
 
 def perf() -> None:
@@ -67,18 +89,17 @@ def perf() -> None:
         day_night.paused = True
         game = studio.game
         print(f"canvas {game.window.get_size()}, {len(game.buildings)} buildings")
-        for label, look, time_of_day in (
-            ("off", None, 0.0),
-            ("A night", "a", 0.0),
-            ("B night", "b", 0.0),
-            ("B day", "b", 0.5),
+        names = ("day_night", "sun", "moon", "stars")
+        for label, look, time_of_day, active in (
+            ("off", None, 0.0, ()),
+            ("A night (with stars)", "a", 0.0, names),
+            ("B night, no stars", "b", 0.0, names[:3]),
+            ("B night with stars", "b", 0.0, names),
+            ("B day", "b", 0.5, names),
         ):
-            if look is None:
-                for name in ("day_night", "sun", "moon"):
-                    game.panel_manager["game"][name].active = False
-            else:
-                for name in ("day_night", "sun", "moon"):
-                    game.panel_manager["game"][name].active = True
+            for name in names:
+                game.panel_manager["game"][name].active = name in active
+            if look is not None:
                 day_night.look, day_night.time = look, time_of_day
             samples = []
             for _ in range(80):

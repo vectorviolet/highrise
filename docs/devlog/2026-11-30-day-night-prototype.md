@@ -37,15 +37,29 @@ dawn to the right edge at dusk, the moon the same from dusk to dawn, both driven
 day. The sun sits in the sky layer, under the clouds and the board. The moon is drawn after the tint and the light map (the owner wanted it bright), so it is over the clouds but still under the HUD, and its arc stays above the board. The arcs stay in the upper half
 so the HUD bar is never touched; all sizes and positions are fractions of the window size. The sun
 is a flat disc with a soft glow, warmer, orange and larger near the horizon; the moon is a pale disc
-with a few craters and a bluish glow. The tint covers the sun like the rest of the board; the moon is not tinted. No stars. Checked at 1280x720 and 1920x1080.
+with a few craters and a bluish glow. The tint covers the sun like the rest of the board; the moon is not tinted. Checked at 1280x720 and 1920x1080.
+
+Stars twinkle at night in both looks. They fade in over dusk and out over dawn with the night strength
+(none by day), so F6-F8 move them too. They sit at the back of the sky layer, under the sun, the
+clouds, the board and the moon, so clouds pass in front of them, and the night tint covers them like
+the rest of the scene (so they are fainter than the moon; drawing them after the tint would put them
+over the clouds). About 100 at 1920x1080 (the count follows the window area), from a fixed seed, as
+fractions of the window, above the HUD bar; mostly tiny, a few small, and a few big four-point
+sparkles. Each star pulses smoothly with its own phase, speed and depth in real time (so they keep
+twinkling while the clock is paused), and a few sparkle brighter now and then. Three moments of the
+night sky, a few seconds apart (look A):
+
+<img src="img/88-day-night/twinkle-strip.jpg" width="640">
 
 Day is identical in both looks (the clear, untinted game). The glow is placed on each building's
 sprite as a whole, not on its actual windows, and it also lights the sky behind a building; both are
 things to refine only if the owner picks look B.
 
-Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (median, sun and moon included;
-the machine was busier than for the first numbers, so compare only within this list): no prototype
-2.1 ms, look A at night 5.3 ms, look B at night 9.0 ms, look B by day 2.1 ms (nothing to draw).
+Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (median of
+a run; runs vary by about 1 ms, and the machine was busier than for the first numbers, so compare
+only within this list): no prototype 1.7 ms, look A at night with stars 6.0 ms, look B at night
+without stars 8.5 ms, look B at night with stars 10.4 ms, look B by day 4.3 ms (the sun only; the
+glow and stars draw nothing by day).
 
 ## Try it
 
@@ -62,7 +76,7 @@ look. It starts at dawn.
 
 None yet. Left for the owner: which look (or neither), and the issue's open questions: the length
 of a day, whether it affects play, whether the time is saved, a settings toggle and how dark the
-night may get, boosters glowing, stars, whether to keep the sun and moon, tinting the UI, and which time of day the
+night may get, boosters glowing, whether to keep the sun and moon, tinting the UI, and which time of day the
 screenshots and the README GIF show.
 
 ## Rejected alternatives
