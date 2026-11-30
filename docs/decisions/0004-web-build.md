@@ -49,6 +49,14 @@ Desktop persistence is unchanged. Browser persistence is one small module. Tests
 `platform.window` (the `browser` fixture in `tests/conftest.py`). A refused write shows a notice
 but there is no retry queue: the next change saves again.
 
+## Later
+
+The build script, the loader template and the localStorage probe moved into pygamine
+(`pygamine.devtools.web_build`, `pygamine.web.storage_available()`; its ADR 0008): Highrise keeps
+`web/main.py` and a `WebBuildConfig` in `scripts/build_web.py`, so `web/template.tmpl` and
+`util/web.py` are gone, and the itch.io limits check runs from `build_web.py --check-limits`. The
+decisions above still hold.
+
 ## Alternatives considered
 
 - SQLite on a temporary browser filesystem: lost on reload and needs a compiled dependency.

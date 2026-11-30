@@ -107,8 +107,7 @@ the music volume row.
 
 `web/main.py` starts `Game.run_async()`, which prepares the same board, settings
 and menus as desktop before entering the yielding engine loop. The generic browser
-operations (fullscreen, opening a tab) are pygamine's `pygamine.web`; `src/util/web.py` keeps only
-Highrise's own `storage_available` probe. The browser hides resolution and
+operations (fullscreen, opening a tab) are pygamine's `pygamine.web`, including the `storage_available()` probe. The browser hides resolution and
 intro controls, F11 and the window mode row ask the browser for fullscreen (pygamine does it, and
 shows the mode label) and Exit opens a Thanks for playing page on Exit.
 
@@ -131,4 +130,5 @@ and temporary saves so tests run headless and never touch a real save. Tests als
 `test_sources.py` (every asset has a source and license), `test_localization.py` and
 `test_devlog_index.py` (the generated index tables). `scripts/smoke_test.py` boots the game headless;
 `capture_readme.py` makes the README pictures, `make_cover.py` the cover and banner, and
-`gen_credits.py` and `gen_devlog_index.py` the generated documentation sections.
+`gen_credits.py` the generated credits; `gen_store.py` holds the store tool's config, and the devlog
+index tables come from pygamine's `devlog_index` tool.

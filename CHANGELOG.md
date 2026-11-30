@@ -14,8 +14,9 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Development
 
+- The browser build, store tools, devlog index and spelling list now come from pygamine (same browser page, minus the white focus frame around the canvas, and PyYAML's license is bundled); the window icon and storage probe use pygamine's too. The weekly itch.io page check is pygamine's reusable workflow.
 - pygamine is bumped to its newest main; Highrise's copies of the browser helpers and its `cycle_window_mode` override are gone, and the red and green menu buttons extend `menu_btn`. The PyInstaller spec and the web stage bundle `pyproject.toml` for the version.
-- The itch.io page's settings live in `docs/store/store.yaml`; `scripts/gen_store.py` renders the description and a field-by-field checklist from it and checks it against the repo (`--check` runs in the tests), and a weekly workflow compares the public page with it and keeps one issue open while they differ. The stale store facts (HTML kind, Web platform, the `html5` channel, the installer, 1.1.0, the LinkedIn author link) are fixed ([ADR 0005](docs/decisions/0005-store-settings-as-data.md), [devlog](docs/devlog/2026-11-28-store-settings-as-yaml.md)).
+- The itch.io page's settings live in `docs/store/store.yaml`; `scripts/gen_store.py` renders the description and a field-by-field checklist from it and checks it against the repo (`gen_store.py check` runs in the tests), and a weekly workflow compares the public page with it and keeps one issue open while they differ. The stale store facts (HTML kind, Web platform, the `html5` channel, the installer, 1.1.0, the LinkedIn author link) are fixed ([ADR 0005](docs/decisions/0005-store-settings-as-data.md), [devlog](docs/devlog/2026-11-28-store-settings-as-yaml.md)).
 
 ## [1.1.0] – 2026-11-19
 

@@ -17,12 +17,13 @@ setup, and pygamine's `docs/STANDARDS.md` will list it.
 
 - `docs/store/store.yaml` holds every edit-page field and the description's text. It is the only
   place a game's store values are written.
-- `scripts/gen_store.py` renders `description.html` and `CHECKLIST.md` from it and cross-checks the
+- The generator renders `description.html` and `CHECKLIST.md` from it and cross-checks the
   facts the repo already knows (the `pyproject.toml` version and the latest tag, the release
-  workflow's butler channels and itch.io game, `config/lang/`, the listed files). `--check` fails
-  when an output is stale and runs in the test suite (`tests/test_store.py`). The script holds no
-  game values, so other games copy it unchanged.
-- `scripts/check_store_drift.py` and a weekly `store-drift` workflow fetch the public page (plain
+  workflow's butler channels and itch.io game, `config/lang/`, the listed files). `check` fails
+  when an output is stale and runs in the test suite (`tests/test_store.py`). The generator holds no
+  game values. It was a copied `scripts/gen_store.py`; it is now pygamine's `pygamine.devtools.store`
+  (its ADR 0009), and `scripts/gen_store.py` only holds Highrise's config.
+- The weekly `store-drift` workflow and `gen_store.py drift` fetch the public page (plain
   GET, no login, no secrets), compare the visible fields with the YAML and keep one issue open while
   they differ. The owner still pastes.
 

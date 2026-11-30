@@ -63,7 +63,7 @@ license allows bundling them in a distributed game.
 4. A feature or design-decision PR adds or updates an entry in [`docs/devlog/`](docs/devlog/README.md)
    (`YYYY-MM-DD-short-title.md`: context, options with screenshots, decision, rejected, result);
    an architecture choice gets an ADR in [`docs/decisions/`](docs/decisions/README.md). Add the file,
-   then run `uv run python scripts/gen_devlog_index.py` to rebuild the index tables (never edit them
+   then run `uv run python -m pygamine.devtools.devlog_index --generator "python -m pygamine.devtools.devlog_index gen" gen` to rebuild the index tables (never edit them
    by hand; `tests/test_devlog_index.py` fails when they are stale). Add a line to
    [CHANGELOG.md](CHANGELOG.md) for what players see.
 5. `main` is protected: changes land through a pull request whose required checks pass.
@@ -108,7 +108,7 @@ The result lands in `dist/highrise/` (`dist/Highrise.app` on macOS). With [Inno 
 ### Cutting a release
 
 A release goes through a "Release x.y.z" PR (version and changelog), then the owner tags the merged
-commit `vx.y.z`. The Release PR also reruns `uv run python scripts/gen_store.py`, because the
+commit `vx.y.z`. The Release PR also reruns `uv run python scripts/gen_store.py gen`, because the
 store checklist's release status comes from the version (`tests/test_store.py` fails otherwise). The tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml),
 which builds each OS, attaches the zips to a GitHub release (with the Windows installer, `highrise-windows-setup.exe`, built from `packaging/highrise.iss` with Inno Setup in its own `installer` job; the itch.io channels get the zips only) and pushes each build to its
 [itch.io](https://umutcanekinci.itch.io/highrise) channel with
@@ -117,11 +117,14 @@ which builds each OS, attaches the zips to a GitHub release (with the Windows in
 ### Browser build
 
 The web pipeline follows [Chokepoint's browser build](https://github.com/vectorviolet/chokepoint/blob/main/CONTRIBUTING.md#the-browser-version-itchio-html5-channel).
-It uses the same pinned pygbag 0.9.3 runtime, pure-Python PyYAML staging,
-click-to-play loader and `--can_close 1` option. Build and serve locally:
+It is pygamine's shared web build (`pygamine.devtools.web_build`, its
+[ADR 0008](src/pygamine/docs/decisions/0008-shared-web-build.md)): the pinned pygbag 0.9.3 runtime,
+pure-Python PyYAML staging (with its license), the click-to-play loader and `--can_close 1`.
+`scripts/build_web.py` only holds Highrise's config (name, logo, folders, icon). Build and serve locally:
 
 ```bash
 uv run python scripts/build_web.py
+uv run python scripts/build_web.py --check-limits  # check an existing build/web against itch.io's limits
 uv run python -m http.server 8765 --bind 127.0.0.1 --directory build/web
 ```
 
