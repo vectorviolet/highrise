@@ -62,6 +62,7 @@ def capture(out: Path) -> None:
                 image.save(path, quality=90, optimize=True)
                 print(f"Captured {path}")
         twinkle_strip(studio, out)
+        closeup(studio, out)
     finally:
         studio.close()
 
@@ -90,6 +91,22 @@ def twinkle_strip(studio: "cr.Studio", out: Path) -> None:
 PERF_ROUNDS = (
     4  # every case is measured this many times, interleaved; the best is shown
 )
+
+
+def closeup(studio: "cr.Studio", out: Path) -> None:
+    """Two lit buildings at night in look B, at full resolution, enlarged."""
+    game = studio.game
+    day_night = game.day_night
+    assert day_night is not None
+    day_night.look, day_night.time = "b", 0.0
+    target = next(b for b in game.buildings if not b.is_booster and b.level == 5)
+    frame = studio.shot()
+    cx, cy = target.rect.center
+    box = (cx - 230, cy - 130, cx + 230, cy + 170)
+    crop = frame.crop(box).resize((920, 600), cr.Image.Resampling.NEAREST)
+    path = out / "closeup-night-glow.jpg"
+    crop.save(path, quality=92, optimize=True)
+    print(f"Captured {path}")
 
 
 def perf() -> None:

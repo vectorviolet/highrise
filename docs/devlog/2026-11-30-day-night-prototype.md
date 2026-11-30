@@ -15,15 +15,25 @@ no setting; every open design question in the issue is still open.
 CPU only (pygame-ce has no shaders without OpenGL), applied to the board only (sky, clouds, tiles,
 buildings); the HUD is never tinted. A time of day (0 = midnight, 0.25 dawn, 0.5 noon, 0.75 dusk)
 drives a color overlay and a window glow strength. The overlay is laid over the scene with an
-opacity (a multiply turned the cyan sky green at dusk). Look B adds a light map: a darker ambient
-color plus a cached soft warm disc added per building, drawn at a quarter of the resolution and
-scaled up, multiplied onto the scene. One light per building.
+opacity (a multiply turned the cyan sky green at dusk). Look B makes a lit city at night, in two
+parts. The ground gets a soft warm pool of light around every building's base: a cached isometric
+ellipse in a light map (a darker ambient color plus the pools, drawn at a quarter of the
+resolution, scaled up and multiplied onto the scene), moved a little toward the side with the
+windows, kept to the board's tiles and flattened under every building's body, so the sky and the
+walls get none. The windows light up: the dark pane pixels of the window pieces (the pack's one
+pane color in every material; doors and gates have the same color but reach the foot of the floor
+piece, so they are left out) are found once per sprite, at the offsets the sprite is composed at,
+and drawn warm yellow after the tint, so they are bright like the moon, and cut out wherever a
+building in front covers them. About one pane in five is dark, picked from a seed per building (the
+order buildings appear in), so it never flickers. Both fade in with the window glow over dusk. A
+building with no window (levels 1 and 3, a door or a gate only) gets only its ground light, and
+boosters get nothing.
 
-Look A is the tint only. Look B is the tint plus window glow. All pictures are real captures of
+Look A is the tint only. Look B is the tint plus lit windows and ground light. All pictures are real captures of
 the same seeded 6x6 board at 1920x1080 (`scripts/capture_day_night.py`).
 
 <table>
-<tr><th></th><th>A: tint only</th><th>B: tint plus window glow</th></tr>
+<tr><th></th><th>A: tint only</th><th>B: tint plus lit windows and ground light</th></tr>
 <tr><td>Dawn</td><td><img src="img/88-day-night/dawn-tint.jpg" width="400"></td><td><img src="img/88-day-night/dawn-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Morning (sun partway up)</td><td><img src="img/88-day-night/morning-tint.jpg" width="400"></td><td><img src="img/88-day-night/morning-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Day</td><td><img src="img/88-day-night/day-tint.jpg" width="400"></td><td><img src="img/88-day-night/day-tint-glow.jpg" width="400"></td></tr>
@@ -63,16 +73,16 @@ the start (look A):
 
 <img src="img/88-day-night/twinkle-strip.jpg" width="640">
 
-Day is identical in both looks (the clear, untinted game). The glow is placed on each building's
-sprite as a whole, not on its actual windows, and it also lights the sky behind a building; both are
-things to refine only if the owner picks look B.
+Day is identical in both looks (the clear, untinted game). A close-up of a few buildings at night
+in look B (full resolution, enlarged):
+
+<img src="img/88-day-night/closeup-night-glow.jpg" width="640">
 
 Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (the best
 of four interleaved medians; a laptop slows under a long load, so compare only within this list):
-no prototype 1.8 ms, look A at night with stars 5.9 ms, look B at night without stars 9.0 ms, look B
-at night with stars 10.0 ms, look B by day 1.8 ms (nothing to draw but the sun). The window lights
-fade in smoothly over dusk: the lights are added at full strength and scaled by the window glow
-in 256 steps.
+no prototype 1.7 ms, look A at night with stars 5.9 ms, look B at night without stars 10.0 ms, look
+B at night with stars 10.4 ms, look B by day 4.4 ms (the sun's glow and the clouds; the lights draw
+nothing by day).
 
 ## Try it
 
@@ -97,7 +107,13 @@ screenshots and the README GIF show.
 OpenGL shaders (driver risk, breaks pygamine's surface drawing, complicates the builds), and a
 multiply-only tint (turns the sky green at dusk).
 
+The first look B: a round warm blob centered on every building's whole sprite, added to the light
+map. It washed the walls pale pink, lit the sky behind each building and did not read as windows,
+so it was replaced by the lit panes and the ground pools above:
+
+<img src="img/88-day-night/rejected-blob-night.jpg" width="480">
+
 ## Result
 
-A throwaway prototype in `src/gameplay/day_night.py` (and `sky_bodies.py` for the sun and moon), hooked into the game panel between the world
+A throwaway prototype in `src/gameplay/day_night.py` (and `sky_bodies.py` for the sun and moon, `stars.py`, and `lit_city.py` for look B's lights; `sprites.window_panes` finds the panes), hooked into the game panel between the world
 and the HUD in `Game.add_world_objects`. Delete the two modules and that hook to remove it (the panel passes it the key events).

@@ -154,11 +154,11 @@ def piece(name: str) -> pygame.Surface:
     return load_image(ImagePath(name, PIECES_FOLDER))
 
 
-@cache
-def compose(
-    age: str, level: int, door_side: str, booster: bool = False
-) -> pygame.Surface:
-    """The full-size sprite: floors stacked and the roof on top, its foot at the bottom edge."""
+def _layout(
+    age: str, level: int, door_side: str, booster: bool
+) -> tuple[list[tuple[str, pygame.Surface, tuple[int, int]]], tuple[int, int]]:
+    """Where every piece sits in the full-size sprite: (name, image, (x, y)) for the floors
+    bottom to top and then the roof, and the sprite's size."""
     config = recipes()
     floor_names, roof_name = piece_names(age, level, door_side, booster)
     floors = [piece(name) for name in floor_names]
@@ -172,12 +172,28 @@ def compose(
     roof_base = _age_prefixes(age, booster)["roof_base"]
     roof_top = floor_tops[-1] + roof_base - roof.get_height()
     top = min(roof_top, *floor_tops)
-    pieces = [*zip(floors, floor_tops), (roof, roof_top)]
+    pieces = [
+        *zip(floor_names, floors, floor_tops),
+        (roof_name, roof, roof_top),
+    ]
     # Some pieces are a pixel wider than the floors: the sprite fits the widest, pieces centered.
-    width = max(image.get_width() for image, _ in pieces)
-    sprite = pygame.Surface((width, config["floor_size"][1] - top), pygame.SRCALPHA)
-    for image, y in pieces:
-        sprite.blit(image, ((width - image.get_width()) // 2, y - top))
+    width = max(image.get_width() for _, image, _ in pieces)
+    placed = [
+        (name, image, ((width - image.get_width()) // 2, y - top))
+        for name, image, y in pieces
+    ]
+    return placed, (width, config["floor_size"][1] - top)
+
+
+@cache
+def compose(
+    age: str, level: int, door_side: str, booster: bool = False
+) -> pygame.Surface:
+    """The full-size sprite: floors stacked and the roof on top, its foot at the bottom edge."""
+    placed, size = _layout(age, level, door_side, booster)
+    sprite = pygame.Surface(size, pygame.SRCALPHA)
+    for _, image, position in placed:
+        sprite.blit(image, position)
     return sprite
 
 
@@ -201,6 +217,62 @@ def game_sprite(
     """The sprite at its size in the world (see `game_size` in the recipes)."""
     sprite = compose(age, level, door_side, booster)
     return outline(pygame.transform.scale(sprite, world_size(sprite)))
+
+
+# The dark pane inside a window frame, in every material (left and right face). The doors and
+# gates use the same two colors, but reach the foot of the floor piece; a window's pane stays
+# above this y (pack pixels of a floor piece, 89 high).
+WINDOW_PANE_COLORS = frozenset({(85, 97, 97), (95, 109, 109)})
+WINDOW_MAX_BOTTOM = 78
+
+
+@cache
+def _piece_windows(name: str) -> tuple[pygame.Mask, ...]:
+    """One mask per window pane of a floor piece (its own size), left to right."""
+    image = piece(name)
+    panes = pygame.Mask(image.get_size())
+    for y in range(image.get_height()):
+        for x in range(image.get_width()):
+            red, green, blue, alpha = image.get_at((x, y))
+            if alpha and (red, green, blue) in WINDOW_PANE_COLORS:
+                panes.set_at((x, y))
+    windows = [
+        part
+        for part in panes.connected_components()
+        if part.get_bounding_rects()[0].bottom <= WINDOW_MAX_BOTTOM
+    ]
+    return tuple(sorted(windows, key=lambda part: part.get_bounding_rects()[0].x))
+
+
+@cache
+def window_panes(
+    age: str, level: int, door_side: str, booster: bool = False
+) -> tuple[pygame.Mask, ...]:
+    """One mask per window pane of the sprite `game_sprite` returns (its size, one mask a window),
+    ordered left to right, then bottom to top. Built from the pane pixels of the floor pieces at
+    the offsets `compose` puts them at, scaled like the sprite, and cached with it. A building
+    with no window (a door or a gate only, a booster) has none."""
+    placed, size = _layout(age, level, door_side, booster)
+    full = pygame.Surface(size, pygame.SRCALPHA)
+    sprite_size = world_size(full)
+    masks = []
+    for name, _image, position in placed:
+        for pane in _piece_windows(name):
+            layer = pygame.Surface(size, pygame.SRCALPHA)
+            pane.to_surface(
+                layer, setcolor=(255, 255, 255, 255), unsetcolor=None, dest=position
+            )
+            scaled = pygame.transform.scale(layer, sprite_size)
+            masks.append(pygame.mask.from_surface(scaled, 127))
+    return tuple(
+        sorted(
+            masks,
+            key=lambda mask: (
+                mask.get_bounding_rects()[0].x,
+                -mask.get_bounding_rects()[0].y,
+            ),
+        )
+    )
 
 
 @cache

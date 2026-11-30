@@ -36,21 +36,6 @@ def test_ambient_is_white_by_day_and_darker_at_night():
     assert max(day_night.ambient_at(0.0)) < 255
 
 
-def test_falloff_is_one_in_the_middle_and_zero_at_the_radius():
-    assert day_night.falloff(0, 10) == 1
-    assert day_night.falloff(10, 10) == 0
-    assert day_night.falloff(50, 10) == 0
-    assert 0 < day_night.falloff(5, 10) < 1
-    assert day_night.falloff(1, 0) == 0
-
-
-def test_light_surface_is_brightest_in_the_middle():
-    light = day_night.light_surface(6)
-    assert light.get_size() == (13, 13)
-    assert light.get_at((6, 6))[:3] == day_night.LIGHT_COLOR
-    assert light.get_at((0, 6))[:3] == (0, 0, 0)
-
-
 def test_env_off_by_default_and_parsed_when_set():
     assert day_night.parse_env({}) is None
     assert day_night.parse_env({"HIGHRISE_DAYNIGHT": "off"}) is None
@@ -104,12 +89,22 @@ def test_keys_step_the_time_and_switch_the_look():
 
 
 class _Box:
+    """A building as the lights see it: a level 5 rock building with two windows."""
+
+    age = "rock"
+    level = 5
+    door_side = "left"
+    is_booster = False
+
     def __init__(self, rect: pygame.Rect) -> None:
         self.rect = rect
 
 
+BOX = pygame.Rect(75, 40, 50, 94)
+
+
 def _drawn(look: str, time: float, color: tuple[int, int, int]) -> pygame.Surface:
-    clock = DayNight(look, 100.0, [_Box(pygame.Rect(80, 60, 40, 60))])
+    clock = DayNight(look, 100.0, [_Box(BOX.copy())])
     clock.paused = True
     clock.time = time
     surface = pygame.Surface((200, 160))
@@ -118,16 +113,26 @@ def _drawn(look: str, time: float, color: tuple[int, int, int]) -> pygame.Surfac
     return surface
 
 
-def test_look_b_lights_a_building_at_night_and_leaves_the_far_corner_dark():
+def _warm_pixels(surface: pygame.Surface, rect: pygame.Rect) -> int:
+    """How many pixels in `rect` look like a lit pane (bright and warm)."""
+    count = 0
+    for y in range(rect.top, rect.bottom):
+        for x in range(rect.left, rect.right):
+            red, green, blue = surface.get_at((x, y))[:3]
+            if red > 200 and green > 150 and blue < red - 60:
+                count += 1
+    return count
+
+
+def test_look_b_lights_the_windows_at_night_and_nothing_else_is_warm():
     surface = _drawn("b", 0.0, (200, 200, 200))
-    lit = surface.get_at((100, 84))[:3]
-    far = surface.get_at((5, 150))[:3]
-    assert sum(lit) > sum(far)
-    assert lit[0] - far[0] > lit[2] - far[2]  # the light adds more red than blue
+    assert _warm_pixels(surface, BOX) > 0
+    assert _warm_pixels(surface, pygame.Rect(0, 0, 60, 160)) == 0  # off to the side
 
 
 def test_look_a_has_no_window_glow_at_night():
     surface = _drawn("a", 0.0, (200, 200, 200))
+    assert _warm_pixels(surface, BOX) == 0
     assert surface.get_at((100, 84)) == surface.get_at((5, 150))
 
 
@@ -172,21 +177,18 @@ def test_the_sky_and_the_tint_of_one_frame_show_the_same_time(monkeypatch):
 
 def test_look_b_by_day_builds_no_light_map_and_lights_all_49_buildings_at_night():
     boxes = [
-        _Box(pygame.Rect(12 * i, 20, 8, 10)) for i in range(49)
+        _Box(pygame.Rect(52 * i, 20, 50, 94)) for i in range(49)
     ]  # a full 7x7 board
     clock = DayNight("b", 100.0, boxes)
     clock.paused = True
     clock.time = 0.5
-    surface = pygame.Surface((600, 160))
+    surface = pygame.Surface((52 * 49 + 20, 160))
     surface.fill((90, 90, 90))
     clock.draw(surface)
     assert clock._light_map is None
     clock.time = 0.0
     clock.draw(surface)
-    last = boxes[-1].rect
-    assert surface.get_at((last.centerx, last.y + 4)) != surface.get_at(
-        (last.centerx, 120)
-    )
+    assert _warm_pixels(surface, boxes[-1].rect) > 0
 
 
 def test_the_shell_environment_does_not_leak_into_tests():
@@ -239,15 +241,14 @@ def test_the_sky_blends_between_day_and_night_without_jumps():
 
 
 def test_window_light_fades_in_smoothly_with_no_step():
-    boxes = [_Box(pygame.Rect(80, 60, 40, 60))]
     values = []
     for i in range(0, 60):
-        clock = DayNight("b", 100.0, boxes)
+        clock = DayNight("b", 100.0, [_Box(BOX.copy())])
         clock.paused = True
         clock.time = 0.74 + i * 0.0015  # across dusk
         surface = pygame.Surface((200, 160))
         surface.fill((200, 200, 200))
         clock.draw(surface)
-        values.append(surface.get_at((100, 84))[0])
+        values.append(pygame.transform.average_color(surface, BOX)[0])
     # The light changes by small steps only: nothing jumps in at a threshold.
-    assert all(abs(b - a) <= 6 for a, b in zip(values, values[1:]))
+    assert all(abs(b - a) <= 4 for a, b in zip(values, values[1:]))

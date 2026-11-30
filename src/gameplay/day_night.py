@@ -13,10 +13,11 @@ effect on play. Throw it away or extend it once the owner has picked a look.
 """
 
 import math
-from collections.abc import Mapping, Sequence
-from typing import Protocol
+from collections.abc import Callable, Mapping, Sequence
 
 import pygame
+
+from gameplay.lit_city import CityLights, LitBuilding
 
 ENV_LOOK = "HIGHRISE_DAYNIGHT"
 ENV_SECONDS = "HIGHRISE_DAYNIGHT_SECONDS"
@@ -49,7 +50,6 @@ KEYS: tuple[tuple[float, Color, float, float], ...] = (
 )
 # Look B multiplies a darker ambient light map on top; its window lights bring the windows back.
 AMBIENT_DARKEN = 0.45
-LIGHT_COLOR: Color = (255, 196, 110)
 LIGHT_MAP_SCALE = 4  # the light map is this much smaller than the scene
 # The night strength (see `night_at`) starts at this window glow and is full at the second.
 NIGHT_FADE_START = 0.3
@@ -134,32 +134,6 @@ def sky_color_at(time: float, base: Color) -> Color:
     return _blend(base, (deep[0], deep[1], deep[2]), night_at(time))
 
 
-def falloff(distance: float, radius: float) -> float:
-    """A light's strength at `distance` from its center: 1 in the middle, 0 at `radius`."""
-    if radius <= 0 or distance >= radius:
-        return 0.0
-    return (1 - distance / radius) ** 2
-
-
-def light_surface(radius: int) -> pygame.Surface:
-    """A soft warm disc of `radius` pixels at full strength (black outside), for additive
-    blending."""
-    size = radius * 2 + 1
-    surface = pygame.Surface((size, size))
-    for y in range(size):
-        for x in range(size):
-            strength = falloff(math.hypot(x - radius, y - radius), radius)
-            surface.set_at(
-                (x, y),
-                (
-                    round(LIGHT_COLOR[0] * strength),
-                    round(LIGHT_COLOR[1] * strength),
-                    round(LIGHT_COLOR[2] * strength),
-                ),
-            )
-    return surface
-
-
 def parse_env(environ: Mapping[str, str]) -> tuple[str, float] | None:
     """(look, seconds per day) from the environment, None when the prototype is off.
     A wrong value is an error, not a silent default."""
@@ -180,24 +154,24 @@ def parse_env(environ: Mapping[str, str]) -> tuple[str, float] | None:
     return look, seconds
 
 
-class _HasRect(Protocol):
-    rect: pygame.Rect
-
-
 class DayNight:
     """The clock and the drawing. A panel draws it (`draw`) over the world, under the HUD."""
 
     def __init__(
-        self, look: str, day_seconds: float, buildings: Sequence[_HasRect]
+        self,
+        look: str,
+        day_seconds: float,
+        buildings: Sequence[LitBuilding],
+        ground: Callable[[], list[list[tuple[float, float]]]] | None = None,
     ) -> None:
         assert look in LOOKS
         self.look = look
         self.day_seconds = day_seconds
         self.buildings = buildings
+        self.city = CityLights(buildings, ground)
         self.time = START_TIME
         self.paused = False
         self._last_ms: int | None = None
-        self._cache: dict[int, pygame.Surface] = {}
         self._overlay: pygame.Surface | None = None
         self._light_map: pygame.Surface | None = None
         self._lights: pygame.Surface | None = None
@@ -205,10 +179,13 @@ class DayNight:
 
     @classmethod
     def from_env(
-        cls, environ: Mapping[str, str], buildings: Sequence[_HasRect]
+        cls,
+        environ: Mapping[str, str],
+        buildings: Sequence[LitBuilding],
+        ground: Callable[[], list[list[tuple[float, float]]]] | None = None,
     ) -> "DayNight | None":
         parsed = parse_env(environ)
-        return None if parsed is None else cls(parsed[0], parsed[1], buildings)
+        return None if parsed is None else cls(parsed[0], parsed[1], buildings, ground)
 
     def handle_event(
         self, event: pygame.event.Event, mouse_position: object = None
@@ -249,11 +226,6 @@ class DayNight:
         self._overlay.set_alpha(round(strength * 255))
         surface.blit(self._overlay, (0, 0))
 
-    def _gradient(self, radius: int) -> pygame.Surface:
-        if radius not in self._cache:
-            self._cache[radius] = light_surface(radius)
-        return self._cache[radius]
-
     def _draw_lit(self, surface: pygame.Surface) -> None:
         glow = glow_at(self.time)
         if glow <= 0:
@@ -266,23 +238,17 @@ class DayNight:
         if self._full is None or self._full.get_size() != size:
             self._full = pygame.Surface(size)
         assert self._full is not None and self._lights is not None
-        # The lights are added at full strength, then scaled by the glow in 256 steps (so they
-        # fade in smoothly over dusk), then added to the ambient light.
+        # The ground light is added at full strength, then scaled by the glow in 256 steps (so
+        # it fades in smoothly over dusk), then added to the ambient light.
         self._lights.fill((0, 0, 0))
-        for building in self.buildings:
-            rect = building.rect
-            radius = max(rect.width, rect.height) * 3 // 5 // LIGHT_MAP_SCALE
-            light = self._gradient(max(radius, 4))
-            center = (
-                rect.centerx // LIGHT_MAP_SCALE,
-                (rect.top + rect.height * 2 // 5) // LIGHT_MAP_SCALE,
-            )
-            self._lights.blit(
-                light, light.get_rect(center=center), special_flags=pygame.BLEND_RGB_ADD
-            )
+        self.city.draw_ground(self._lights, LIGHT_MAP_SCALE)
         level = round(255 * glow)
         self._lights.fill((level, level, level), special_flags=pygame.BLEND_MULT)
-        self._light_map.fill(ambient_at(self.time))
+        ambient = ambient_at(self.time)
+        self._light_map.fill(ambient)
         self._light_map.blit(self._lights, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
         pygame.transform.smoothscale(self._light_map, size, self._full)
+        self.city.flatten_bodies(self._full, ambient)
         surface.blit(self._full, (0, 0), special_flags=pygame.BLEND_MULT)
+        # The lit windows come after the dark: bright, not dimmed by the night.
+        self.city.draw_windows(surface, glow)

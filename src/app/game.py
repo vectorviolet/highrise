@@ -421,7 +421,9 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         # before the HUD, so only the board is tinted; the moon comes after the tint.
         # Kept across New Game (the same time and look); only added to the panel again.
         if self.day_night is None:
-            self.day_night = DayNight.from_env(os.environ, self.buildings)
+            self.day_night = DayNight.from_env(
+                os.environ, self.buildings, self._ground_polygons
+            )
         if self.day_night is not None:
             # The sky color first, then the stars (the night tint covers both), then the sun,
             # then the clouds' fade (it only sets their opacity) and the clouds.
@@ -448,6 +450,12 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             self.panel_manager.add_object(
                 "game", "moon", SkyBodies(self.day_night, MOON)
             )
+
+    def _ground_polygons(self) -> list[list[tuple[float, float]]]:
+        """The board's tile outlines in window pixels (the day and night prototype keeps the
+        ground light to them)."""
+        assert self.tilemap is not None
+        return [tile.corners_of_unselected_polygon for tile in self.tilemap.tiles()]
 
     def build_panels(self) -> None:
         """Loads config/panels.yaml into the panel manager and wires up what the
