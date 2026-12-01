@@ -90,7 +90,10 @@ def twinkle_strip(studio: "cr.Studio", out: Path) -> None:
 
 
 PERF_ROUNDS = (
-    4  # every case is measured this many times, interleaved; the best is shown
+    3  # every case is measured this many times, interleaved; the best is shown
+)
+PERF_COOLDOWN = (
+    2.0  # seconds of rest before each case (a laptop slows down under a long load)
 )
 
 
@@ -138,6 +141,8 @@ def perf() -> None:
             ("B night, no stars", "b", 0.0, no_stars),
             ("B night, with stars", "b", 0.0, names),
             ("B day", "b", 0.5, names),
+            ("A sunset, sky gradient", "a", 0.75, names),
+            ("A golden hour, sky gradient", "a", 0.70, names),
         )
         best: dict[str, float] = {}
         for _ in range(PERF_ROUNDS):
@@ -154,6 +159,7 @@ def perf() -> None:
                         image.set_alpha(255)
                 if look is not None:
                     day_night.look, day_night.time = look, time_of_day
+                time.sleep(PERF_COOLDOWN)
                 samples = []
                 for _ in range(60):
                     start = time.perf_counter()

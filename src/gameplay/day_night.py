@@ -49,33 +49,41 @@ KEYS: tuple[tuple[float, Color, float, float], ...] = (
     (0.40, (255, 255, 255), 0.0, 0.0),  # day: clear
     (0.60, (255, 255, 255), 0.0, 0.0),
     (0.63, (255, 232, 185), 0.08, 0.0),  # afternoon: light golden
-    (0.67, (255, 205, 120), 0.17, 0.0),  # amber
-    (0.71, (255, 160, 80), 0.30, 0.05),  # golden hour: warm orange
-    (0.75, (255, 95, 50), 0.42, 0.4),  # sunset: orange-red, the strongest
-    (0.79, (150, 60, 120), 0.38, 0.7),  # twilight: pink and purple
+    (0.67, (255, 205, 120), 0.14, 0.0),  # amber
+    (0.71, (255, 160, 80), 0.24, 0.05),  # golden hour: warm orange
+    (0.75, (255, 95, 50), 0.30, 0.4),  # sunset: orange-red, the strongest
+    (0.79, (150, 60, 120), 0.32, 0.7),  # twilight: pink and purple
     (0.83, (60, 40, 110), 0.40, 0.9),
     (1.00, (20, 30, 72), 0.50, 1.0),
 )
-# The sky's own color, as it shows (after the overlay): (time, color, how far the sky is that
-# color instead of the base sky color). Warm peach and orange at golden hour, deep orange to pink
-# at sunset, purple twilight, then very dark blue; softer and pinker at dawn. Where the weight is
-# 0 the sky is not painted at all.
-SKY_KEYS: tuple[tuple[float, Color, float], ...] = (
-    (0.00, (10, 15, 36), 1.0),  # deep night: very dark blue (NIGHT_SKY)
-    (0.20, (12, 18, 44), 1.0),
-    (0.25, (240, 150, 160), 1.0),  # sunrise: rose
-    (0.29, (250, 195, 150), 0.85),  # peach
-    (0.34, (170, 215, 228), 0.3),
-    (0.40, (72, 218, 233), 0.0),  # day: the base sky
-    (0.60, (72, 218, 233), 0.0),
-    (0.64, (238, 212, 160), 0.4),
-    (0.68, (255, 185, 108), 0.9),  # golden hour: peach and orange
-    (0.72, (245, 118, 66), 1.0),
-    (0.75, (228, 88, 72), 1.0),  # sunset: deep orange to pink
-    (0.79, (120, 52, 112), 1.0),  # twilight: purple
-    (0.83, (46, 30, 82), 1.0),
-    (0.89, (16, 20, 52), 1.0),
-    (1.00, (10, 15, 36), 1.0),
+# The sky's own colors, as they show (after the overlay): (time, zenith, horizon, weight). The sky
+# is a vertical gradient from the zenith (the top of the screen) to the horizon (the sun's
+# horizon line, and everything below it); the weight is how far the sky is these colors instead
+# of the base sky color (0 = the plain base sky, not painted at all). Golden hour: a softly warmed
+# blue above a pale peach horizon; sunset: purple-blue above an orange-pink horizon; twilight:
+# navy above purple; night: very dark blue, the horizon a touch lighter. The morning mirrors it,
+# softer and pinker. The horizon stays paler than the sun, so the orange sun stands out.
+SKY_KEYS: tuple[tuple[float, Color, Color, float], ...] = (
+    (0.00, (10, 15, 36), (18, 26, 58), 1.0),  # deep night (the zenith is NIGHT_SKY)
+    (0.20, (12, 18, 44), (30, 34, 74), 1.0),
+    (0.25, (125, 175, 225), (248, 178, 175), 1.0),  # sunrise: rose horizon
+    (0.29, (105, 198, 236), (252, 208, 170), 1.0),  # peach
+    (0.34, (85, 208, 236), (190, 225, 230), 0.5),
+    (0.40, (72, 218, 233), (72, 218, 233), 0.0),  # day: the base sky
+    (0.60, (72, 218, 233), (72, 218, 233), 0.0),
+    (0.64, (75, 208, 234), (245, 222, 175), 0.6),
+    (0.68, (95, 190, 228), (255, 214, 170), 1.0),  # golden hour: soft blue over peach
+    (0.72, (110, 155, 210), (250, 182, 160), 1.0),
+    (
+        0.75,
+        (92, 100, 178),
+        (240, 150, 148),
+        1.0,
+    ),  # sunset: purple-blue over orange-pink
+    (0.79, (52, 48, 108), (140, 76, 132), 1.0),  # twilight: navy over purple
+    (0.83, (22, 28, 70), (82, 52, 112), 1.0),
+    (0.89, (12, 18, 48), (38, 36, 80), 1.0),
+    (1.00, (10, 15, 36), (18, 26, 58), 1.0),
 )
 # Look B multiplies a darker ambient light map on top; its window lights bring the windows back.
 AMBIENT_DARKEN = 0.45
@@ -153,30 +161,45 @@ def cloud_alpha_at(time: float) -> float:
 
 
 def sky_weight_at(time: float) -> float:
-    """How far the sky is painted its own color instead of the base sky (0 = not painted)."""
+    """How far the sky is painted its own colors instead of the base sky (0 = not painted)."""
     index, amount = _segment(time, SKY_KEYS)
-    return _lerp(SKY_KEYS[index][2], SKY_KEYS[index + 1][2], _smooth(amount))
+    return _lerp(SKY_KEYS[index][3], SKY_KEYS[index + 1][3], _smooth(amount))
 
 
-def sky_shown_at(time: float, base: Color) -> Color:
-    """The sky color wanted at `time` of day, as it should show (after the overlay): the base
-    sky by day, warm at golden hour and sunset, purple twilight, very dark blue at night."""
+def sky_shown_at(time: float, base: Color) -> tuple[Color, Color]:
+    """The sky's (zenith, horizon) colors wanted at `time` of day, as they should show (after
+    the overlay): the base sky by day, softly warmed blue over peach at golden hour, purple-blue
+    over orange-pink at sunset, navy over purple at twilight, very dark blue at night."""
     index, amount = _segment(time, SKY_KEYS)
-    color = _blend(SKY_KEYS[index][1], SKY_KEYS[index + 1][1], _smooth(amount))
-    return _blend(base, color, sky_weight_at(time))
+    weight = sky_weight_at(time)
+    smooth = _smooth(amount)
+    zenith = _blend(SKY_KEYS[index][1], SKY_KEYS[index + 1][1], smooth)
+    horizon = _blend(SKY_KEYS[index][2], SKY_KEYS[index + 1][2], smooth)
+    return _blend(base, zenith, weight), _blend(base, horizon, weight)
 
 
-def sky_color_at(time: float, base: Color) -> Color:
-    """The sky color to paint under the overlay, so that it shows `sky_shown_at` (the overlay's
-    own color and opacity are worked out of the paint, which is why the night sky can be near
-    black and the sunset sky orange although the same overlay covers the board)."""
-    shown = sky_shown_at(time, base)
+def sky_paint_at(time: float, base: Color) -> tuple[Color, Color]:
+    """The (zenith, horizon) colors to paint under the overlay, so that the sky shows
+    `sky_shown_at` (the overlay's own color and opacity are worked out of the paint, which is
+    why the night sky can be near black and the sunset horizon orange although the same overlay
+    covers the board)."""
     color, strength = overlay_at(time)
-    paint = [
-        round(min(255, max(0, (shown[i] - color[i] * strength) / (1 - strength))))
-        for i in range(3)
-    ]
-    return (paint[0], paint[1], paint[2])
+
+    def paint(shown: Color) -> Color:
+        channels = [
+            round(min(255, max(0, (shown[i] - color[i] * strength) / (1 - strength))))
+            for i in range(3)
+        ]
+        return (channels[0], channels[1], channels[2])
+
+    zenith, horizon = sky_shown_at(time, base)
+    return paint(zenith), paint(horizon)
+
+
+def sky_ease(fraction: float) -> float:
+    """How far down the sky, from the zenith (0) to the horizon line (1), the color has moved
+    from the zenith's to the horizon's: a smoothstep, so both ends are calm."""
+    return _smooth(min(1.0, max(0.0, fraction)))
 
 
 def parse_env(environ: Mapping[str, str]) -> tuple[str, float] | None:

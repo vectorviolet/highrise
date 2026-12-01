@@ -220,26 +220,44 @@ def test_clouds_are_visible_by_day_gone_at_night_and_fade_over_dusk_and_dawn():
     assert all(0 <= day_night.cloud_alpha_at(i / 100) <= 1 for i in range(100))
 
 
-def _shown(time: float, base=(72, 218, 233)) -> tuple[int, int, int]:
-    """The sky as it shows in look A: the paint with the overlay laid over it."""
-    paint = day_night.sky_color_at(time, base)
+BASE = (72, 218, 233)
+
+
+def _on_screen(paint: tuple[int, int, int], time: float) -> tuple[float, ...]:
+    """A painted color as it shows in look A: the overlay laid over it."""
     color, strength = day_night.overlay_at(time)
-    return tuple(round(p * (1 - strength) + c * strength) for p, c in zip(paint, color))
+    return tuple(p * (1 - strength) + c * strength for p, c in zip(paint, color))
+
+
+def _shown_pair(time: float) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    zenith, horizon = day_night.sky_paint_at(time, BASE)
+    return _on_screen(zenith, time), _on_screen(horizon, time)
 
 
 def test_the_sky_is_the_base_color_by_day_and_very_dark_blue_at_deep_night():
-    assert day_night.sky_color_at(0.5, (72, 218, 233)) == (72, 218, 233)
-    night = _shown(0.0)
-    assert all(abs(a - b) <= 2 for a, b in zip(night, day_night.NIGHT_SKY))
-    assert max(night) < 40 and night[2] > night[0]
+    assert day_night.sky_paint_at(0.5, BASE) == (BASE, BASE)
+    zenith, horizon = _shown_pair(0.0)
+    assert all(abs(a - b) <= 2 for a, b in zip(zenith, day_night.NIGHT_SKY))
+    assert max(zenith) < 40 and zenith[2] > zenith[0]
+    assert sum(horizon) >= sum(zenith)  # the horizon a touch lighter
+    assert max(horizon) < 70  # but still very dark
 
 
 def test_the_sky_blends_between_day_and_night_without_jumps():
-    previous = _shown(0.0)
+    previous = _shown_pair(0.0)
     for i in range(1, 1001):
-        shown = _shown(i / 1000)
-        assert all(abs(a - b) < 14 for a, b in zip(shown, previous))
-        previous = shown
+        now = _shown_pair(i / 1000)
+        for part, before in zip(now, previous):
+            assert all(abs(a - b) < 14 for a, b in zip(part, before)), i
+        previous = now
+
+
+def test_the_sky_ease_runs_smoothly_from_the_zenith_to_the_horizon_line():
+    assert day_night.sky_ease(0) == 0 and day_night.sky_ease(1) == 1
+    assert day_night.sky_ease(-1) == 0 and day_night.sky_ease(2) == 1
+    steps = [day_night.sky_ease(i / 200) for i in range(201)]
+    assert steps == sorted(steps)
+    assert all(b - a < 0.02 for a, b in zip(steps, steps[1:]))
 
 
 def test_window_light_fades_in_smoothly_with_no_step():
@@ -287,7 +305,7 @@ def _warmth(time: float) -> float:
 def test_the_light_warms_toward_sunset_and_is_warmest_when_the_sun_touches_the_horizon():
     assert _warmth(0.5) == 0 and _warmth(0.45) == 0
     assert _warmth(0.70) > _warmth(0.65) > _warmth(0.62) > 0
-    assert _warmth(0.70) > 0.15  # clearly warm at golden hour
+    assert _warmth(0.70) > 0.12  # clearly warm at golden hour
     grid = [0.4 + i / 1000 for i in range(0, 401)]
     warmest = max(grid, key=_warmth)
     assert abs(warmest - 0.75) < 0.005
@@ -319,38 +337,65 @@ def test_the_morning_mirrors_the_evening_but_softer_and_pinker():
 
 
 def test_every_key_is_continuous():
-    for keys, at in (
-        (day_night.KEYS, day_night.overlay_at),
-        (day_night.SKY_KEYS, None),
-    ):
+    for keys in (day_night.KEYS, day_night.SKY_KEYS):
         times = sorted({key[0] for key in keys})
         assert times[0] == 0 and times[-1] == 1  # the curve closes on itself
-        for time in times[1:-1]:
-            if at is not None:
-                before, after = at(time - 1e-7), at(time + 1e-7)
-                assert all(abs(a - b) <= 1 for a, b in zip(before[0], after[0]))
-                assert abs(before[1] - after[1]) < 1e-3
-            else:
-                before = day_night.sky_shown_at(time - 1e-7, (72, 218, 233))
-                after = day_night.sky_shown_at(time + 1e-7, (72, 218, 233))
-                assert all(abs(a - b) <= 1 for a, b in zip(before, after))
+    for time in sorted({key[0] for key in day_night.KEYS})[1:-1]:
+        before, after = (
+            day_night.overlay_at(time - 1e-7),
+            day_night.overlay_at(time + 1e-7),
+        )
+        assert all(abs(a - b) <= 1 for a, b in zip(before[0], after[0]))
+        assert abs(before[1] - after[1]) < 1e-3
+    for time in sorted({key[0] for key in day_night.SKY_KEYS})[1:-1]:
+        before = day_night.sky_shown_at(time - 1e-7, BASE)
+        after = day_night.sky_shown_at(time + 1e-7, BASE)
+        for part_before, part_after in zip(before, after):  # the zenith and the horizon
+            assert all(abs(a - b) <= 1 for a, b in zip(part_before, part_after)), time
     assert day_night.glow_at(0.99999) == pytest.approx(day_night.glow_at(0.0), abs=1e-3)
+    for part_end, part_start in zip(
+        day_night.sky_shown_at(0.99999, BASE), day_night.sky_shown_at(0.0, BASE)
+    ):
+        assert all(abs(a - b) <= 1 for a, b in zip(part_end, part_start))
 
 
-def test_the_sky_warms_with_the_sun_and_is_never_far_from_its_key_color():
-    base = (72, 218, 233)
-    assert day_night.sky_shown_at(0.5, base) == base
+def test_the_sky_is_a_gradient_warmest_at_the_horizon_at_golden_hour_and_sunset():
+    assert day_night.sky_shown_at(0.5, BASE) == (BASE, BASE)
     assert day_night.sky_weight_at(0.5) == 0
-    golden, sunset = (
-        day_night.sky_shown_at(0.70, base),
-        day_night.sky_shown_at(0.75, base),
-    )
-    assert golden[0] > golden[2] and sunset[0] > sunset[2]  # warm, not blue
-    assert sunset[0] - sunset[2] > golden[0] - golden[2] > 0  # warmest at sunset
-    # painted under the overlay, it shows its wanted color (the paint is not clamped)
+    for time in (0.70, 0.75):
+        zenith, horizon = day_night.sky_shown_at(time, BASE)
+        assert horizon[0] - horizon[2] > zenith[0] - zenith[2]  # the horizon is warmer
+        assert (
+            horizon[0] > horizon[2] and zenith[2] > zenith[0]
+        )  # warm below, blue above
+    # at sunset the zenith has turned purple-blue, darker than the day's sky
+    sunset_zenith, sunset_horizon = day_night.sky_shown_at(0.75, BASE)
+    assert sunset_zenith[1] < BASE[1] and sum(sunset_horizon) > sum(sunset_zenith)
+    # twilight: navy above, purple below
+    twilight_zenith, twilight_horizon = day_night.sky_shown_at(0.79, BASE)
+    assert twilight_zenith[2] > twilight_zenith[0] and max(twilight_zenith) < 120
+    assert twilight_horizon[0] > twilight_zenith[0]
+
+
+def test_the_sky_shows_its_key_colors_under_the_overlay():
+    # painted under the overlay, the colors show as wanted (the paint is never clamped here)
     for time in (0.25, 0.29, 0.68, 0.72, 0.75, 0.79, 0.83, 0.0):
-        wanted = day_night.sky_shown_at(time, base)
-        color, strength = day_night.overlay_at(time)
-        paint = day_night.sky_color_at(time, base)
-        shown = tuple(p * (1 - strength) + c * strength for p, c in zip(paint, color))
-        assert all(abs(a - b) <= 3 for a, b in zip(shown, wanted)), time
+        wanted = day_night.sky_shown_at(time, BASE)
+        for shown, want in zip(_shown_pair(time), wanted):
+            assert all(abs(a - b) <= 3 for a, b in zip(shown, want)), time
+
+
+def test_the_sun_stands_out_from_the_sky_behind_it_in_the_evening_and_the_morning():
+    import math
+
+    from gameplay import sky_bodies
+
+    for time in [0.62 + i / 100 for i in range(0, 14)] + [0.26, 0.27, 0.3]:
+        value = sky_bodies.progress(time, sky_bodies.SUN_RISE)
+        assert value is not None
+        _x, y = sky_bodies.position(value, (1920, 1080))
+        zenith, horizon = day_night.sky_shown_at(time, BASE)
+        ease = day_night.sky_ease(y / (sky_bodies.HORIZON * sky_bodies.AUTHORED_HEIGHT))
+        sky = tuple(z + (h - z) * ease for z, h in zip(zenith, horizon))
+        sun = _on_screen(sky_bodies.sun_color(sky_bodies.sun_warmth(value)), time)
+        assert math.dist(sun, sky) >= 70, time

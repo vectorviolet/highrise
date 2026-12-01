@@ -53,9 +53,22 @@ mirrors it, softer and pinker: rose at sunrise (0.25), early golden (0.29), clea
 tint is not computed from the sun's warmth (that would tie the two modules together): the keys are
 tuned against it, and a test checks that the light and the sun only rise together toward sunset
 and that the light is strongest exactly when the sun touches the horizon. Everything between keys
-uses the same smoothstep, so nothing steps. The sky follows the same times with its own colors
-(peach and orange at golden hour, deep orange to pink at sunset, purple twilight, then the near
-black blue; rose and peach at dawn); the clouds are under the tint, so they warm with the board.
+uses the same smoothstep, so nothing steps. The board's tint is toned down at golden hour and
+sunset (opacity 0.24 and 0.30) so it stays cheerful and readable. The sky has its own keys and is a
+vertical gradient, described below; the clouds are under the tint, so they warm with the board.
+
+The sky is a gradient from a zenith color (the top of the screen) to a horizon color (the sun's
+horizon line, 0.46 of the authored height, and everything below it), eased with a smoothstep. The
+keys (the colors as they show; times as above): by day both are the base sky and nothing is painted;
+golden hour (0.68) a softly warmed blue above a pale peach horizon; sunset (0.75) purple-blue above
+an orange-pink horizon; twilight (0.79 to 0.89) navy above purple; deep night very dark blue, the
+horizon a touch lighter; dawn mirrors it, softer and pinker (a blue-lilac zenith over a rose and
+peach horizon). The horizon stays paler than the sun, so the orange sun stands out (a test checks
+the sun's distance from the sky behind it, at least 70 in RGB, from 0.62 to 0.75 and at sunrise).
+The gradient is painted under the overlay, with the overlay worked out of the paint, so each end
+shows as its key says. It is a few hundred band fills a frame (bands 2 px high, under a color level
+apart, no per-pixel work and no scaling) and moves continuously with the clock. The first version
+painted one flat color over the whole sky (see the rejected alternatives).
 
 The night sky is very dark blue, close to black (about #0A0F24 in look A, darker in look B), while
 the board keeps its gentler navy tint so buildings stay readable: the sky has its own color curve,
@@ -96,9 +109,11 @@ in look B (full resolution, enlarged):
 <img src="img/88-day-night/closeup-night-glow.jpg" width="640">
 
 Cost at 1920x1080 on the dev machine, the whole `Game.draw()` of the board, 14 buildings (the best
-of four interleaved medians; a laptop slows under a long load, so compare only within this list):
-no prototype 1.7 ms, look A at night with stars 5.7 ms, look B at night without stars 9.4 ms, look
-B at night with stars 10.0 ms, look B by day 1.8 ms (the lights draw nothing by day).
+of three interleaved medians, with a 2 second rest before each, because a laptop slows under a long
+load): no prototype 1.9 ms, look A at night with stars 6.0 ms, look B at night without stars 9.9 ms,
+look B at night with stars 10.1 ms, look B by day 1.9 ms (the lights draw nothing by day), look A at
+sunset 7.6 ms and at golden hour 6.8 ms (the gradient itself is about 0.6 ms; the full-screen
+tint is most of the rest).
 
 ## Try it
 
@@ -128,6 +143,16 @@ map. It washed the walls pale pink, lit the sky behind each building and did not
 so it was replaced by the lit panes and the ground pools above:
 
 <img src="img/88-day-night/rejected-blob-night.jpg" width="480">
+
+The first sky of golden hour and sunset: one flat color over the whole sky (orange, then brick red).
+It was heavy, and the orange sun disappeared into it, so the sky became a gradient:
+
+<table>
+<tr>
+<td><img src="img/88-day-night/rejected-flat-golden.jpg" width="400"><br>Flat sky, golden hour</td>
+<td><img src="img/88-day-night/rejected-flat-sunset.jpg" width="400"><br>Flat sky, sunset</td>
+</tr>
+</table>
 
 ## Result
 

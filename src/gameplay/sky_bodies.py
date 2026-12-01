@@ -18,7 +18,13 @@ from typing import Protocol
 import pygame
 from pygamine import SpriteRenderer2D
 
-from gameplay.day_night import Color, cloud_alpha_at, sky_color_at, sky_weight_at
+from gameplay.day_night import (
+    Color,
+    cloud_alpha_at,
+    sky_ease,
+    sky_paint_at,
+    sky_weight_at,
+)
 
 SUN_RISE = 0.25
 MOON_RISE = 0.75
@@ -227,19 +233,43 @@ class SkyBodies:
         return self._cache[key]
 
 
+SKY_ROW_HEIGHT = (
+    2  # the gradient is painted in bands this high (a band differs by under a
+)
+# color level from the next, so nothing shows)
+
+
 class SkyFill:
-    """A panel object: paints the sky its own color (the board keeps its own tint). It is
-    painted under the overlay, so the color is worked out to show the sky color wanted at that
-    time (warm at golden hour and sunset, purple twilight, NIGHT_SKY at deep night)."""
+    """A panel object: paints the sky as a vertical gradient from the zenith (the top of the
+    screen) to the horizon (the sun's horizon line, HORIZON of the authored height, and
+    everything below it); the board keeps its own tint. It is painted under the overlay, so the
+    colors are worked out to show the sky colors wanted at that time (see `sky_paint_at`). Each
+    frame it is a handful of band fills (no per-pixel work), and the colors move continuously
+    with the clock, so nothing steps."""
 
     def __init__(self, clock: _Clock, base: Color) -> None:
         self.clock = clock
         self.base = base
+        self._ease = [
+            sky_ease(y / (HORIZON * AUTHORED_HEIGHT))
+            for y in range(0, round(HORIZON * AUTHORED_HEIGHT), SKY_ROW_HEIGHT)
+        ]
 
     def draw(self, surface: pygame.Surface) -> None:
         self.clock.advance(pygame.time.get_ticks())
-        if sky_weight_at(self.clock.time) > 0:
-            surface.fill(sky_color_at(self.clock.time, self.base))
+        if sky_weight_at(self.clock.time) <= 0:
+            return
+        zenith, horizon = sky_paint_at(self.clock.time, self.base)
+        width, height = surface.get_size()
+        for row, ease in enumerate(self._ease):
+            color = (
+                round(zenith[0] + (horizon[0] - zenith[0]) * ease),
+                round(zenith[1] + (horizon[1] - zenith[1]) * ease),
+                round(zenith[2] + (horizon[2] - zenith[2]) * ease),
+            )
+            surface.fill(color, (0, row * SKY_ROW_HEIGHT, width, SKY_ROW_HEIGHT))
+        line = len(self._ease) * SKY_ROW_HEIGHT
+        surface.fill(horizon, (0, line, width, height - line))
 
 
 class CloudFade:
