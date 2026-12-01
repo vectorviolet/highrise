@@ -95,3 +95,70 @@ def test_the_moon_arc_stays_above_the_board():
         x, y = sky_bodies.position(value, size)
         if 0.26 * size[0] <= x <= 0.74 * size[0]:
             assert y + sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT < 354
+
+
+def test_the_warmth_blend_picks_neighboring_levels_and_covers_every_warmth():
+    last = sky_bodies.WARMTH_LEVELS - 1
+    for i in range(0, 1001):
+        warmth = i / 1000
+        lower, upper, fraction = sky_bodies.warmth_blend(warmth)
+        assert 0 <= lower <= upper <= last and upper - lower <= 1
+        assert 0 <= fraction < 1 or (lower == upper == last and fraction == 0)
+        assert lower + fraction == pytest.approx(warmth * last)
+    assert sky_bodies.warmth_blend(-1) == (0, 1, 0)
+    assert sky_bodies.warmth_blend(2) == (last, last, 0)
+
+
+def test_the_sun_parameters_change_continuously_with_warmth():
+    radius = 54
+    previous = None
+    for i in range(0, 1001):
+        warmth = i / 1000
+        now = (
+            *sky_bodies.sun_color(warmth),
+            sky_bodies.sun_glow_radius(radius, warmth),
+            sky_bodies.sun_glow_strength(warmth),
+        )
+        if previous is not None:
+            assert all(abs(a - b) <= 1 for a, b in zip(now, previous))
+        previous = now
+
+
+class _Clock:
+    time = 0.5
+
+    def advance(self, now_ms: int) -> None:
+        pass
+
+
+def test_the_drawn_sun_changes_without_steps_along_its_whole_arc():
+    bodies = sky_bodies.SkyBodies(_Clock(), "sun")
+    previous = None
+    for i in range(0, 501):
+        sun = bodies._sun(i / 1000)  # from the horizon to the top of the arc
+        reach = sun.get_width() // 2
+        samples = [
+            tuple(sun.get_at((reach + dx, reach)))
+            for dx in (
+                0,
+                40,
+                60,
+                80,
+                100,
+                130,
+                150,
+            )  # the disc, then out through the glow
+        ]
+        if previous is not None:
+            for now, before in zip(samples, previous):
+                assert all(abs(a - b) <= 3 for a, b in zip(now, before)), i
+        previous = samples
+
+
+def test_every_sun_level_is_the_same_size_so_the_disc_never_moves():
+    bodies = sky_bodies.SkyBodies(_Clock(), "sun")
+    sizes = {
+        bodies._sun_level(level).get_size() for level in range(sky_bodies.WARMTH_LEVELS)
+    }
+    assert len(sizes) == 1
+    assert bodies._sun(0.0).get_size() == bodies._sun(0.5).get_size() == sizes.pop()

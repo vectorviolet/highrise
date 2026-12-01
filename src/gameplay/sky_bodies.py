@@ -37,7 +37,10 @@ PEAK = 0.13  # where it is at the top of its arc (the HUD bar is at the bottom)
 SUN_RADIUS = 0.05
 MOON_RADIUS = 0.04
 MOON_GLOW_FACTOR = 2.2  # the glow reaches this many radii from the center
-WARMTH_LEVELS = 6  # sun colors the cached surfaces are quantized to
+WARMTH_LEVELS = (
+    6  # sun surfaces cached; the sun blends between neighbors, so no steps show
+)
+FADE_STEPS = 64  # the blend between two levels is redone every 1/this of the way
 
 SUN_LOW = (255, 150, 70)  # near the horizon
 SUN_HIGH = (255, 232, 140)  # high in the sky
@@ -78,13 +81,53 @@ def sun_warmth(value: float) -> float:
     return 1 - elevation(value)
 
 
+def warmth_blend(warmth: float) -> tuple[int, int, float]:
+    """The two neighboring cached sun levels a `warmth` (0..1) falls between and how far it is
+    toward the second (0..1), so the sun can be blended smoothly instead of jumping."""
+    position = min(max(warmth, 0.0), 1.0) * (WARMTH_LEVELS - 1)
+    lower = min(int(position), WARMTH_LEVELS - 1)
+    return lower, min(lower + 1, WARMTH_LEVELS - 1), position - lower
+
+
+def level_warmth(level: int) -> float:
+    return level / (WARMTH_LEVELS - 1)
+
+
+def sun_color(warmth: float) -> tuple[int, int, int]:
+    """The sun's color: pale yellow high in the sky, orange on the horizon."""
+    return (
+        round(SUN_HIGH[0] + (SUN_LOW[0] - SUN_HIGH[0]) * warmth),
+        round(SUN_HIGH[1] + (SUN_LOW[1] - SUN_HIGH[1]) * warmth),
+        round(SUN_HIGH[2] + (SUN_LOW[2] - SUN_HIGH[2]) * warmth),
+    )
+
+
+def sun_glow_radius(radius: int, warmth: float) -> int:
+    """The glow reaches this far from the center: bigger near the horizon."""
+    return round(radius * (1.8 + 1.2 * warmth))
+
+
+def sun_glow_strength(warmth: float) -> int:
+    """The glow's opacity (0..255) next to the disc: stronger near the horizon."""
+    return 120 + round(60 * warmth)
+
+
 def _glow_disc(
-    radius: int, glow_radius: int, color: tuple[int, int, int], strength: int
+    radius: int,
+    glow_radius: int,
+    color: tuple[int, int, int],
+    strength: int,
+    reach: int | None = None,
 ) -> pygame.Surface:
-    """A soft glow (rings fading outward) around an opaque flat disc."""
-    size = glow_radius * 2 + 1
+    """A soft glow (rings fading outward) around an opaque flat disc, centered on a surface
+    `reach` pixels from the middle to the edge (the glow's own radius by default). Everything
+    outside the glow is transparent but already `color`, so two of these blend (see
+    `blend_levels`) without a dark fringe."""
+    reach = glow_radius if reach is None else reach
+    size = reach * 2 + 1
     surface = pygame.Surface((size, size), pygame.SRCALPHA)
-    center = (glow_radius, glow_radius)
+    surface.fill((*color, 0))
+    center = (reach, reach)
     for ring in range(glow_radius, radius, -1):
         fade = (1 - (ring - radius) / (glow_radius - radius)) ** 2
         pygame.draw.circle(surface, (*color, round(strength * fade)), center, ring)
@@ -110,6 +153,7 @@ class SkyBodies:
         self.clock = clock
         self.which = which
         self._cache: dict[tuple, pygame.Surface] = {}
+        self._sun_blend: tuple[tuple, pygame.Surface] | None = None
 
     def draw(self, surface: pygame.Surface) -> None:
         # Whichever object draws first in a frame (the sky fill) moves the clock; the tint and the moon,
@@ -125,21 +169,40 @@ class SkyBodies:
         x, y = position(value, size)
         surface.blit(body, body.get_rect(center=(round(x), round(y))))
 
-    def _sun(self, value: float) -> pygame.Surface:
-        level = round(sun_warmth(value) * (WARMTH_LEVELS - 1))
+    def _sun_level(self, level: int) -> pygame.Surface:
+        """The sun at a warmth level, on a surface big enough for the biggest glow (so levels
+        can be blended)."""
         radius = round(SUN_RADIUS * AUTHORED_HEIGHT)
         key = ("sun", radius, level)
         if key not in self._cache:
-            warmth = level / (WARMTH_LEVELS - 1)
-            color = (
-                round(SUN_HIGH[0] + (SUN_LOW[0] - SUN_HIGH[0]) * warmth),
-                round(SUN_HIGH[1] + (SUN_LOW[1] - SUN_HIGH[1]) * warmth),
-                round(SUN_HIGH[2] + (SUN_LOW[2] - SUN_HIGH[2]) * warmth),
+            warmth = level_warmth(level)
+            self._cache[key] = _glow_disc(
+                radius,
+                sun_glow_radius(radius, warmth),
+                sun_color(warmth),
+                sun_glow_strength(warmth),
+                reach=sun_glow_radius(radius, 1.0),
             )
-            # Bigger and stronger near the horizon.
-            glow = round(radius * (1.8 + 1.2 * warmth))
-            self._cache[key] = _glow_disc(radius, glow, color, 120 + round(60 * warmth))
         return self._cache[key]
+
+    def _sun(self, value: float) -> pygame.Surface:
+        """The sun for this point on its arc: its two neighboring cached levels blended in
+        proportion (the color, the glow's size and its opacity all change continuously). The
+        blend is rebuilt only when the proportion moves by 1/FADE_STEPS."""
+        lower, upper, fraction = warmth_blend(sun_warmth(value))
+        step = round(fraction * FADE_STEPS)
+        key = (lower, upper, step)
+        if self._sun_blend is None or self._sun_blend[0] != key:
+            weight = step / FADE_STEPS
+            blended = self._sun_level(lower).copy()
+            blended.fill(
+                (round(255 * (1 - weight)),) * 4, special_flags=pygame.BLEND_RGBA_MULT
+            )
+            other = self._sun_level(upper).copy()
+            other.fill((round(255 * weight),) * 4, special_flags=pygame.BLEND_RGBA_MULT)
+            blended.blit(other, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
+            self._sun_blend = (key, blended)
+        return self._sun_blend[1]
 
     def _moon(self) -> pygame.Surface:
         radius = round(MOON_RADIUS * AUTHORED_HEIGHT)

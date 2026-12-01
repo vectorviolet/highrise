@@ -61,7 +61,8 @@ pixels of the authored 1080 layout, with its top over the authored middle where 
 taller or wider canvas (16:10, 4:3, 21:9) the moon does not cross the buildings. A test checks the
 moon and its glow never touch a building on any tile of the biggest board at 1920x1080, 1920x1200,
 1920x1440, 2304x1080, 2560x1080 and 2560x1440. The sun is a flat disc with a soft glow, warmer, orange and larger
-near the horizon; the moon is a pale disc with a few craters and a bluish glow. The moon is not tinted.
+near the horizon (its color, glow size and glow strength blend smoothly between six cached
+surfaces, so nothing steps); the moon is a pale disc with a few craters and a bluish glow. The moon is not tinted.
 
 Stars twinkle at night in both looks. They fade in over dusk and out over dawn with the night strength
 (none by day), so F7 and F8 move them too (F6 pauses). They are drawn right after the sky color, under the sun, the
