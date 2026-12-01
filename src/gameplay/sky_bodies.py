@@ -18,7 +18,7 @@ from typing import Protocol
 import pygame
 from pygamine import SpriteRenderer2D
 
-from gameplay.day_night import Color, cloud_alpha_at, night_at, sky_color_at
+from gameplay.day_night import Color, cloud_alpha_at, sky_color_at, sky_weight_at
 
 SUN_RISE = 0.25
 MOON_RISE = 0.75
@@ -228,8 +228,9 @@ class SkyBodies:
 
 
 class SkyFill:
-    """A panel object: paints the sky darker toward night (the board keeps its own tint). It is
-    painted under the overlay, so the color is worked out to show NIGHT_SKY at deep night."""
+    """A panel object: paints the sky its own color (the board keeps its own tint). It is
+    painted under the overlay, so the color is worked out to show the sky color wanted at that
+    time (warm at golden hour and sunset, purple twilight, NIGHT_SKY at deep night)."""
 
     def __init__(self, clock: _Clock, base: Color) -> None:
         self.clock = clock
@@ -237,7 +238,7 @@ class SkyFill:
 
     def draw(self, surface: pygame.Surface) -> None:
         self.clock.advance(pygame.time.get_ticks())
-        if night_at(self.clock.time) > 0:
+        if sky_weight_at(self.clock.time) > 0:
             surface.fill(sky_color_at(self.clock.time, self.base))
 
 

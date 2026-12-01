@@ -32,7 +32,8 @@ PHASES = {
     "dawn": 0.27,
     "morning": 0.36,  # the sun partway up
     "day": 0.5,
-    "dusk": 0.74,
+    "golden": 0.70,  # golden hour: the sun low and warm
+    "dusk": 0.74,  # sunset: the sun at the horizon
     "night": 0.0,  # the moon at the top
     "late-night": 0.9,  # the moon partway down
 }

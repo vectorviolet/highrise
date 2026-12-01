@@ -38,10 +38,24 @@ the same seeded 6x6 board at 1920x1080 (`scripts/capture_day_night.py`).
 <tr><td>Dawn</td><td><img src="img/88-day-night/dawn-tint.jpg" width="400"></td><td><img src="img/88-day-night/dawn-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Morning (sun partway up)</td><td><img src="img/88-day-night/morning-tint.jpg" width="400"></td><td><img src="img/88-day-night/morning-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Day</td><td><img src="img/88-day-night/day-tint.jpg" width="400"></td><td><img src="img/88-day-night/day-tint-glow.jpg" width="400"></td></tr>
-<tr><td>Dusk</td><td><img src="img/88-day-night/dusk-tint.jpg" width="400"></td><td><img src="img/88-day-night/dusk-tint-glow.jpg" width="400"></td></tr>
+<tr><td>Golden hour (sun low, warm light)</td><td><img src="img/88-day-night/golden-tint.jpg" width="400"></td><td><img src="img/88-day-night/golden-tint-glow.jpg" width="400"></td></tr>
+<tr><td>Sunset (sun at the horizon)</td><td><img src="img/88-day-night/dusk-tint.jpg" width="400"></td><td><img src="img/88-day-night/dusk-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Night (moon at the top)</td><td><img src="img/88-day-night/night-tint.jpg" width="400"></td><td><img src="img/88-day-night/night-tint-glow.jpg" width="400"></td></tr>
 <tr><td>Late night (moon partway down)</td><td><img src="img/88-day-night/late-night-tint.jpg" width="400"></td><td><img src="img/88-day-night/late-night-tint-glow.jpg" width="400"></td></tr>
 </table>
+
+The light warms along with the sun, whose color and size follow its height. The key times (time
+of day, 0 = midnight, 0.5 = noon; the tint is an overlay color and opacity, the sky its own color):
+clear from 0.40 to 0.60; a light golden tint in the afternoon (0.63); amber (0.67); a clearly warm
+orange at golden hour (0.71); orange-red, the strongest, at sunset (0.75, the sun touching the
+horizon); then pink and purple twilight (0.79 to 0.83) into the dark navy night. The morning
+mirrors it, softer and pinker: rose at sunrise (0.25), early golden (0.29), clear by 0.40. The
+tint is not computed from the sun's warmth (that would tie the two modules together): the keys are
+tuned against it, and a test checks that the light and the sun only rise together toward sunset
+and that the light is strongest exactly when the sun touches the horizon. Everything between keys
+uses the same smoothstep, so nothing steps. The sky follows the same times with its own colors
+(peach and orange at golden hour, deep orange to pink at sunset, purple twilight, then the near
+black blue; rose and peach at dawn); the clouds are under the tint, so they warm with the board.
 
 The night sky is very dark blue, close to black (about #0A0F24 in look A, darker in look B), while
 the board keeps its gentler navy tint so buildings stay readable: the sky has its own color curve,

@@ -276,3 +276,81 @@ def test_the_windows_layer_draws_look_b_windows_after_the_tint_only_at_night():
     surface = pygame.Surface((200, 160))
     layer.draw(surface)
     assert _warm_pixels(surface, BOX) == 0
+
+
+def _warmth(time: float) -> float:
+    """How strongly the board is tinted warm: the overlay's opacity times how orange it is."""
+    color, strength = day_night.overlay_at(time)
+    return strength * max(0, color[0] - color[2]) / 255
+
+
+def test_the_light_warms_toward_sunset_and_is_warmest_when_the_sun_touches_the_horizon():
+    assert _warmth(0.5) == 0 and _warmth(0.45) == 0
+    assert _warmth(0.70) > _warmth(0.65) > _warmth(0.62) > 0
+    assert _warmth(0.70) > 0.15  # clearly warm at golden hour
+    grid = [0.4 + i / 1000 for i in range(0, 401)]
+    warmest = max(grid, key=_warmth)
+    assert abs(warmest - 0.75) < 0.005
+
+
+def test_the_light_agrees_with_the_sun_all_afternoon():
+    from gameplay import sky_bodies
+
+    times = [0.5 + i / 1000 for i in range(0, 251)]  # noon to sunset
+    sun = [
+        sky_bodies.sun_warmth(sky_bodies.progress(t, sky_bodies.SUN_RISE))
+        for t in times
+    ]
+    light = [_warmth(t) for t in times]
+    assert sun == sorted(sun) and light == sorted(light)  # both only rise toward sunset
+    # the sun is orange-red (warmth near 1) exactly where the light is strongest
+    assert sun[-1] == pytest.approx(1) and light[-1] == max(light)
+
+
+def test_the_morning_mirrors_the_evening_but_softer_and_pinker():
+    morning = [_warmth(0.22 + i / 1000) for i in range(0, 200)]
+    assert max(morning) < _warmth(0.75)
+    sunrise, _ = day_night.overlay_at(0.25)
+    sunset, _ = day_night.overlay_at(0.75)
+    assert (
+        sunrise[1] > sunset[1] and sunrise[2] > sunset[2]
+    )  # more green and blue: pinker
+    assert _warmth(0.40) == 0  # clear by 0.40
+
+
+def test_every_key_is_continuous():
+    for keys, at in (
+        (day_night.KEYS, day_night.overlay_at),
+        (day_night.SKY_KEYS, None),
+    ):
+        times = sorted({key[0] for key in keys})
+        assert times[0] == 0 and times[-1] == 1  # the curve closes on itself
+        for time in times[1:-1]:
+            if at is not None:
+                before, after = at(time - 1e-7), at(time + 1e-7)
+                assert all(abs(a - b) <= 1 for a, b in zip(before[0], after[0]))
+                assert abs(before[1] - after[1]) < 1e-3
+            else:
+                before = day_night.sky_shown_at(time - 1e-7, (72, 218, 233))
+                after = day_night.sky_shown_at(time + 1e-7, (72, 218, 233))
+                assert all(abs(a - b) <= 1 for a, b in zip(before, after))
+    assert day_night.glow_at(0.99999) == pytest.approx(day_night.glow_at(0.0), abs=1e-3)
+
+
+def test_the_sky_warms_with_the_sun_and_is_never_far_from_its_key_color():
+    base = (72, 218, 233)
+    assert day_night.sky_shown_at(0.5, base) == base
+    assert day_night.sky_weight_at(0.5) == 0
+    golden, sunset = (
+        day_night.sky_shown_at(0.70, base),
+        day_night.sky_shown_at(0.75, base),
+    )
+    assert golden[0] > golden[2] and sunset[0] > sunset[2]  # warm, not blue
+    assert sunset[0] - sunset[2] > golden[0] - golden[2] > 0  # warmest at sunset
+    # painted under the overlay, it shows its wanted color (the paint is not clamped)
+    for time in (0.25, 0.29, 0.68, 0.72, 0.75, 0.79, 0.83, 0.0):
+        wanted = day_night.sky_shown_at(time, base)
+        color, strength = day_night.overlay_at(time)
+        paint = day_night.sky_color_at(time, base)
+        shown = tuple(p * (1 - strength) + c * strength for p, c in zip(paint, color))
+        assert all(abs(a - b) <= 3 for a, b in zip(shown, wanted)), time

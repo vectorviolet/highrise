@@ -35,18 +35,47 @@ Color = tuple[int, int, int]
 # (time, overlay color, overlay strength 0..1, window glow 0..1). The overlay is laid over the
 # scene with that opacity, so the sky keeps a sane hue (a multiply turns cyan green at dusk).
 # The curve wraps around: the last key (1.0) repeats the first. Gentle on purpose: buildings
-# stay readable at night.
+# stay readable at night. The light warms along with the sun (whose color and size follow its
+# height, see sky_bodies.sun_warmth): clear from 0.40 to 0.60, light golden in the afternoon
+# (0.63), amber (0.67), a clearly warm orange (0.71) and orange-red at its strongest when the sun
+# touches the horizon (0.75), then pink-purple twilight into the dark navy night. The morning
+# mirrors it, softer and pinker: rose at sunrise (0.25), early golden (0.29), clear by 0.40.
 KEYS: tuple[tuple[float, Color, float, float], ...] = (
     (0.00, (20, 30, 72), 0.50, 1.0),  # midnight: dark navy
     (0.20, (25, 35, 80), 0.45, 0.8),
-    (0.25, (255, 170, 120), 0.28, 0.3),  # dawn: warm
-    (0.33, (255, 200, 150), 0.10, 0.0),
-    (0.42, (255, 255, 255), 0.0, 0.0),  # day: clear
-    (0.58, (255, 255, 255), 0.0, 0.0),
-    (0.67, (255, 200, 140), 0.10, 0.0),
-    (0.75, (255, 120, 50), 0.30, 0.4),  # dusk: orange
+    (0.25, (255, 160, 150), 0.25, 0.3),  # sunrise: rose and peach
+    (0.29, (255, 195, 140), 0.15, 0.1),  # early morning: golden
+    (0.34, (255, 230, 195), 0.06, 0.0),
+    (0.40, (255, 255, 255), 0.0, 0.0),  # day: clear
+    (0.60, (255, 255, 255), 0.0, 0.0),
+    (0.63, (255, 232, 185), 0.08, 0.0),  # afternoon: light golden
+    (0.67, (255, 205, 120), 0.17, 0.0),  # amber
+    (0.71, (255, 160, 80), 0.30, 0.05),  # golden hour: warm orange
+    (0.75, (255, 95, 50), 0.42, 0.4),  # sunset: orange-red, the strongest
+    (0.79, (150, 60, 120), 0.38, 0.7),  # twilight: pink and purple
     (0.83, (60, 40, 110), 0.40, 0.9),
     (1.00, (20, 30, 72), 0.50, 1.0),
+)
+# The sky's own color, as it shows (after the overlay): (time, color, how far the sky is that
+# color instead of the base sky color). Warm peach and orange at golden hour, deep orange to pink
+# at sunset, purple twilight, then very dark blue; softer and pinker at dawn. Where the weight is
+# 0 the sky is not painted at all.
+SKY_KEYS: tuple[tuple[float, Color, float], ...] = (
+    (0.00, (10, 15, 36), 1.0),  # deep night: very dark blue (NIGHT_SKY)
+    (0.20, (12, 18, 44), 1.0),
+    (0.25, (240, 150, 160), 1.0),  # sunrise: rose
+    (0.29, (250, 195, 150), 0.85),  # peach
+    (0.34, (170, 215, 228), 0.3),
+    (0.40, (72, 218, 233), 0.0),  # day: the base sky
+    (0.60, (72, 218, 233), 0.0),
+    (0.64, (238, 212, 160), 0.4),
+    (0.68, (255, 185, 108), 0.9),  # golden hour: peach and orange
+    (0.72, (245, 118, 66), 1.0),
+    (0.75, (228, 88, 72), 1.0),  # sunset: deep orange to pink
+    (0.79, (120, 52, 112), 1.0),  # twilight: purple
+    (0.83, (46, 30, 82), 1.0),
+    (0.89, (16, 20, 52), 1.0),
+    (1.00, (10, 15, 36), 1.0),
 )
 # Look B multiplies a darker ambient light map on top; its window lights bring the windows back.
 AMBIENT_DARKEN = 0.45
@@ -74,14 +103,14 @@ def _blend(a: Color, b: Color, amount: float) -> Color:
     )
 
 
-def _segment(time: float) -> tuple[int, float]:
+def _segment(time: float, keys: Sequence[tuple] = KEYS) -> tuple[int, float]:
     """The key before `time` (wrapped into [0, 1)) and how far it is toward the next one."""
     time %= 1.0
-    for index in range(len(KEYS) - 1):
-        start, end = KEYS[index][0], KEYS[index + 1][0]
+    for index in range(len(keys) - 1):
+        start, end = keys[index][0], keys[index + 1][0]
         if start <= time <= end:
             return index, (time - start) / (end - start)
-    raise AssertionError("KEYS covers 0..1")
+    raise AssertionError("the keys cover 0..1")
 
 
 def overlay_at(time: float) -> tuple[Color, float]:
@@ -123,15 +152,31 @@ def cloud_alpha_at(time: float) -> float:
     return 1 - night_at(time)
 
 
+def sky_weight_at(time: float) -> float:
+    """How far the sky is painted its own color instead of the base sky (0 = not painted)."""
+    index, amount = _segment(time, SKY_KEYS)
+    return _lerp(SKY_KEYS[index][2], SKY_KEYS[index + 1][2], _smooth(amount))
+
+
+def sky_shown_at(time: float, base: Color) -> Color:
+    """The sky color wanted at `time` of day, as it should show (after the overlay): the base
+    sky by day, warm at golden hour and sunset, purple twilight, very dark blue at night."""
+    index, amount = _segment(time, SKY_KEYS)
+    color = _blend(SKY_KEYS[index][1], SKY_KEYS[index + 1][1], _smooth(amount))
+    return _blend(base, color, sky_weight_at(time))
+
+
 def sky_color_at(time: float, base: Color) -> Color:
-    """The sky color to paint under the overlay, so that it shows `base` by day and `NIGHT_SKY`
-    at deep night (the overlay's own color and opacity are worked out of the paint)."""
-    color, strength = KEYS[0][1], KEYS[0][2]
-    deep = tuple(
-        round(min(255, max(0, (NIGHT_SKY[i] - color[i] * strength) / (1 - strength))))
+    """The sky color to paint under the overlay, so that it shows `sky_shown_at` (the overlay's
+    own color and opacity are worked out of the paint, which is why the night sky can be near
+    black and the sunset sky orange although the same overlay covers the board)."""
+    shown = sky_shown_at(time, base)
+    color, strength = overlay_at(time)
+    paint = [
+        round(min(255, max(0, (shown[i] - color[i] * strength) / (1 - strength))))
         for i in range(3)
-    )
-    return _blend(base, (deep[0], deep[1], deep[2]), night_at(time))
+    ]
+    return (paint[0], paint[1], paint[2])
 
 
 def parse_env(environ: Mapping[str, str]) -> tuple[str, float] | None:
