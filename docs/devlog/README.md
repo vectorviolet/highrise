@@ -34,6 +34,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-11-18 | [Browser build](2026-11-18-web-build.md) | Web, persistence | #97, PR #102 |
 | 2026-11-28 | [Store settings as YAML, a generated description and a drift check](2026-11-28-store-settings-as-yaml.md) | Docs, release | #109, PR #110 |
 | 2026-11-29 | [Version label and the new pygamine](2026-11-29-version-label.md) | Menus, web | #114, #103, PR #116 |
+| 2026-11-30 | [Day and night cycle: prototype](2026-11-30-day-night-prototype.md) | Visuals | #88, PR #122 |
 | 2026-11-30 | [Hardware cursor](2026-11-30-hardware-cursor.md) | UI | #118, PR #120 |
 | 2026-12-05 | [Cover-style building art](2026-12-05-cover-style-art.md) | Art | #124, PR #125 |
 <!-- index:end -->

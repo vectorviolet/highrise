@@ -1,7 +1,7 @@
 # The building art: read by src/gameplay/buildings/sprites.py. Every sprite is a finished image
 # (no pieces are composed): assets/images/buildings/<age>/NN.png for level NN (01 to `levels`),
 # <age>/booster1.png to boosterN.png for the booster levels, and <age>/masks/NN_mask.png for the
-# window mask of each building level (not used by the game yet; the night windows will use them).
+# window mask of each building level (the lit windows of the night look, via `sprites.window_panes`).
 # `gameplay.max_building_level` in settings.yaml may not exceed `levels`, and the multipliers in
 # settings.yaml `boosters` must have exactly `booster_levels` entries.
 

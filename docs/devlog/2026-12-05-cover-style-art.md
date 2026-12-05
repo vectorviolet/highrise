@@ -58,9 +58,9 @@ Option C, with one orientation, approved by the owner. The files are `assets/ima
   readable by older versions and no migration is needed.
 - The info panel shows the sprite at 1x (its box grew to 102x212 to fit the widest and tallest).
 - The board tile is the summer grass tile. The other seasons wait for the seasons prototype.
-- The masks ship unused. Open PR #122 (day and night prototype) also touches how buildings are
-  drawn; whichever merges second resolves the conflicts, and its night windows then switch to these
-  masks.
+- The window masks feed the night windows of the day and night prototype (#88, PR #122, merged first):
+  `sprites.window_panes` now reads `<age>/masks/NN_mask.png` instead of finding pane pixels in the
+  Kenney pieces (see the next section).
 - The 4x masters are not in the repo (the owner's asset library has them).
 
 ## Result
@@ -68,3 +68,19 @@ Option C, with one orientation, approved by the owner. The files are `assets/ima
 Every age looks like the cover. All 44 + 20 sprites and 44 masks load in tests; the tests also check
 that the file layout matches `config/buildings.yaml` and that a building stands centered on its tile.
 README and store screenshots were retaken at 1920x1080.
+
+## Night windows (day and night prototype, #88)
+
+PR #122 lit the windows of the Kenney pieces at night. With the new art `sprites.window_panes(age,
+level, booster)` reads the level's mask instead: one mask per window (pieces of a window less than
+2 px apart are one window, specks under 12 px are dropped), left to right then bottom to top; a
+booster and a level without windows (wood level 1) have none. `lit_city.py` only changed its key
+(no door side) and the day and night look is otherwise as #122 made it. With `HIGHRISE_DAYNIGHT=b`
+at night, the lit windows sit exactly on the new glass, some stay dark, and the ground light pools
+are under the buildings (modern and glass below; look A, tint only, is the same as before).
+
+| Wood, look B | Wood, close-up |
+|---|---|
+| <img src="img/cover-style-2026-12/night-wood-look-b.jpg" width="400"> | <img src="img/cover-style-2026-12/night-wood-closeup-look-b.jpg" width="400"> |
+| **Modern, look B** | **Glass, look B** |
+| <img src="img/cover-style-2026-12/night-modern-look-b.png" width="400"> | <img src="img/cover-style-2026-12/night-glass-look-b.png" width="400"> |

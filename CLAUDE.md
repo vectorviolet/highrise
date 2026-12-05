@@ -98,7 +98,9 @@ Building sprites are finished images (the cover-style art, issue #124): `assets/
 booster) by `gameplay/buildings/sprites.py`. The ages (`wood`, `brick`, `modern`, `glass`; age number N
 is entry N, and `AGES` in `building.py` is that list), the level counts and the file layout are in
 `config/buildings.yaml`; `max_building_level` may not exceed `levels`. `<age>/masks/NN_mask.png` are the
-window masks of each building level (shipped, not used yet: the night windows of #88 will use them).
+window masks of each building level: `sprites.window_panes(age, level, booster)` turns a mask into one
+pane mask per window (parts less than 2 px apart are one window, specks under 12 px are dropped; a
+booster has none), which `gameplay/lit_city.py` lights at night (#88).
 There is one orientation and no runtime outline (the art has its own). A building is centered on its
 tile (`tile.rect.centerx - width // 2`), its foot 52 px below the tile's top (taller sprites grow up),
 and lifts 10 px when selected. The door side (`gameplay/buildings/door_side.py`) no longer changes how
