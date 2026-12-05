@@ -1,7 +1,7 @@
 # Cover-style building art
-<!-- index | refs: #124 | area: Art -->
+<!-- index | refs: #124, PR #125 | area: Art -->
 
-**Date:** 2026-12-05 · **Area:** Art · **Issue:** [#124](https://github.com/vectorviolet/highrise/issues/124)
+**Date:** 2026-12-05 · **Area:** Art · **Issue:** [#124](https://github.com/vectorviolet/highrise/issues/124) · **PR:** [#125](https://github.com/vectorviolet/highrise/pull/125)
 
 ## Context
 
