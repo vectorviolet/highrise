@@ -11,7 +11,8 @@ import pytest
 
 
 from app.game_persistence import GamePersistenceMixin, GameSettings
-from gameplay.buildings.sprites import DOOR_SIDES, default_door_side
+from gameplay.buildings import sprites
+from gameplay.buildings.door_side import DOOR_SIDES, default_door_side
 from ui.ui_scale import DEFAULT_UI_SCALE
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
@@ -241,6 +242,29 @@ def test_load_data_restores_a_previously_saved_game(tmp_path, assets):
     assert game.buildings.age_number == 2
     assert len(game.buildings) == 1
     assert game.buildings[0].level == 3
+
+
+def test_a_save_stores_the_age_number_and_loads_the_matching_new_age_name(
+    tmp_path, assets
+):
+    # The age keys were renamed (rock, sand, stone -> brick, modern, glass) in issue #124: a save
+    # holds only the age number, so every old save keeps its age.
+    for number, name in enumerate(["wood", "brick", "modern", "glass"]):
+        folder = tmp_path / name
+        seed = FakeGame(folder, assets)
+        seed.load_data()
+        seed.buildings.age_number = number
+        seed.buildings.append(
+            Building(2, number, seed.tilemap[0][0], door_side="left", on_payout=None)
+        )
+        seed.save_game()
+
+        game = FakeGame(folder, assets)
+        game.load_data()
+
+        assert game.buildings.age_number == number
+        assert [b.age for b in game.buildings] == [name]
+        assert game.buildings[0].sprite is sprites.game_sprite(name, 2)
 
 
 # ── load_game_data ───────────────────────────────────────────────────────────

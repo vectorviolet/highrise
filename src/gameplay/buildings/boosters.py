@@ -42,7 +42,7 @@ class BoosterConfig:
     @classmethod
     def from_dict(cls, data: dict, ages: list[str], looks: int) -> "BoosterConfig":
         """Reads the `boosters` section; every age needs a price and a shape, and there must be
-        one multiplier for each of the `looks` booster levels the recipes have a sprite for
+        one multiplier for each of the `looks` booster levels there is a sprite for
         (a level without a sprite would crash mid-game)."""
         config = cls(
             price=dict(data["price"]),
@@ -77,7 +77,7 @@ class BoosterConfig:
         if len(config.multipliers) != looks:
             raise ValueError(
                 f"boosters: {len(config.multipliers)} multipliers in settings.yaml but "
-                f"{looks} booster levels in the recipes (config/buildings.yaml)"
+                f"{looks} booster levels in config/buildings.yaml"
             )
         return config
 

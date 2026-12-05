@@ -79,15 +79,15 @@ ai_disclosure:
   # Edit-page labels. The live page shows "Text & Dialog" as "Text".
   kinds: [Graphics, Text & Dialog, Code]
   kinds_note: >-
-    Graphics: the icon, cover, banner and key arts (made with OpenAI Codex). Text & Dialog: the
+    Graphics: the icon, cover, banner, key arts, buildings, boosters and board tile (made with OpenAI Codex). Text & Dialog: the
     store text, README and the Turkish strings (drafted with Claude, reviewed by the owner).
     Code: Claude Code as a coding assistant. Not Sounds: the sound effects are Kenney's CC0
     packs and the music is by Sakura Girl.
   statement: >-
     Built with Claude Code as a coding assistant; game design, art direction, playtesting and
-    review by the developer. The game icon, the cover, the banner and the key arts were generated
-    with OpenAI Codex and post-processed. The in-game buildings, UI and sounds are Kenney's CC0
-    packs.
+    review by the developer. The game icon, the cover, the banner, the key arts, the buildings, the
+    boosters and the board tile were generated with OpenAI Codex and post-processed. The in-game
+    UI and sounds are Kenney's CC0 packs.
 
 app_store_links: none
 custom_noun: leave blank (default "game")
@@ -122,7 +122,7 @@ media:
     - docs/screenshots/02_build_mode.png
     - docs/screenshots/03_inspection.png
     - docs/screenshots/01_main_menu.png
-    - docs/devlog/img/screenshots-2026-11/later-age-sand.png
+    - docs/devlog/img/screenshots-2026-12/later-age-modern.png
 
 theme:
   bg: "#54D8E7" # the cover's sky blue
@@ -180,7 +180,7 @@ description:
       - p: "Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder."
   - heading: Credits
     blocks:
-      - p: "Buildings, UI, icons and sounds from [Kenney](https://www.kenney.nl/) (CC0). Font: Titillium Web (SIL OFL). Music: Sakura Girl - Day Off (CC BY 3.0), [youtu.be/vAv9KtrU_5c](https://youtu.be/vAv9KtrU_5c). The game icon, the cover, the banner and the key arts were generated with OpenAI Codex and post-processed. The full list with licenses is in [CREDITS.md]({{repo}}/blob/main/CREDITS.md)."
+      - p: "UI, icons and sounds from [Kenney](https://www.kenney.nl/) (CC0). Font: Titillium Web (SIL OFL). Music: Sakura Girl - Day Off (CC BY 3.0), [youtu.be/vAv9KtrU_5c](https://youtu.be/vAv9KtrU_5c). The game icon, the buildings, the boosters, the board tile, the cover, the banner and the key arts were generated with OpenAI Codex and post-processed. The full list with licenses is in [CREDITS.md]({{repo}}/blob/main/CREDITS.md)."
   - heading: Source code
     blocks:
       - p: "Highrise is open source (MIT) and built with Python and [pygame-ce](https://github.com/pygame-community/pygame-ce). The code, devlog and changelog are on [GitHub]({{repo}}); bug reports and ideas are welcome in its issues."

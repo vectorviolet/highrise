@@ -15,11 +15,11 @@ ages:
   wood:
     - { type: building_level, target: 3 }
     - { type: income_per_second, target: 20 }
-  rock:
+  brick:
     - { type: building_level, target: 5 }
     - { type: income_per_second, target: 80 }
     - { type: boosted_buildings, target: 2 }
-  sand:
+  modern:
     - { type: building_level, target: 7 }
     - { type: income_per_second, target: 200 }
     - { type: boosted_buildings, target: 4 }

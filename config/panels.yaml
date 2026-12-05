@@ -298,10 +298,11 @@ panels:
         extends: menu_panel
       info_panel_building_image:
         parent: info_panel
-        # The board's sprite at 1.2x, so the tallest building (level 11, 154 px in the world)
-        # fits: 154 * 1.2 = 185 tall, 50 * 1.2 = 60 wide. Every building's roof tip is at the top.
-        position: [20, 20]
-        size: [60, 185]
+        # The board's sprite at 1x (the tallest building, 212 px, and the widest, 102 px, just
+        # fit; `sprites.panel_sprite` scales them with the UI scale). Every building's roof tip
+        # is at the top.
+        position: [8, 20]
+        size: [102, 212]
       sell_button:
         parent: info_panel
         position: [CENTER, 380]
@@ -698,7 +699,6 @@ panels:
           - credits_dev_1
           - credits_art_heading
           - credits_art_1
-          - credits_art_2
           - credits_art_3
           - credits_art_4
           - credits_ui_heading
@@ -743,86 +743,82 @@ panels:
       credits_art_1:
         extends: credits_entry
         position: [CENTER, 250]
-        text: "Kenney - Hexagon Buildings (CC0)"
-      credits_art_2:
-        extends: credits_entry
-        position: [CENTER, 284]
-        text: "Kenney - Isometric Landscape (CC0)"
+        text: "Buildings and tiles: OpenAI Codex (MIT)"
       credits_art_3:
         extends: credits_entry
-        position: [CENTER, 318]
+        position: [CENTER, 284]
         text: "Kenney - Background Elements Remastered (CC0)"
       credits_art_4:
         extends: credits_entry
-        position: [CENTER, 352]
+        position: [CENTER, 318]
         text: "Kenney - Cursor Pack (CC0)"
       credits_ui_heading:
         extends: credits_heading
-        position: [CENTER, 422]
+        position: [CENTER, 388]
         text_key: "credits.ui"
       credits_ui_1:
         extends: credits_entry
-        position: [CENTER, 462]
+        position: [CENTER, 428]
         text: "Kenney - UI Pack (CC0)"
       credits_ui_2:
         extends: credits_entry
-        position: [CENTER, 496]
+        position: [CENTER, 462]
         text: "Kenney - Game Icons (CC0)"
       credits_sound_heading:
         extends: credits_heading
-        position: [CENTER, 566]
+        position: [CENTER, 532]
         text_key: "credits.sound"
       credits_sound_1:
         extends: credits_entry
-        position: [CENTER, 606]
+        position: [CENTER, 572]
         text: "Kenney - UI Pack (CC0)"
       credits_sound_2:
         extends: credits_entry
-        position: [CENTER, 640]
+        position: [CENTER, 606]
         text: "Kenney - Impact Sounds (CC0)"
       credits_sound_3:
         extends: credits_entry
-        position: [CENTER, 674]
+        position: [CENTER, 640]
         text: "Kenney - Interface Sounds (CC0)"
       credits_sound_4:
         extends: credits_entry
-        position: [CENTER, 708]
+        position: [CENTER, 674]
         text: "Kenney - Sci-Fi Sounds (CC0)"
       credits_music_heading:
         extends: credits_heading
-        position: [CENTER, 778]
+        position: [CENTER, 744]
         text_key: "credits.music"
       credits_music_1:
         extends: credits_entry
-        position: [CENTER, 818]
+        position: [CENTER, 784]
         text: "Music : Sakura Girl - Day Off"
       credits_music_2:
         extends: credits_entry
-        position: [CENTER, 852]
+        position: [CENTER, 818]
         text: "Link : youtu.be/vAv9KtrU_5c"
       credits_music_3:
         extends: credits_entry
-        position: [CENTER, 886]
+        position: [CENTER, 852]
         text: "CC BY 3.0"
       credits_fonts_heading:
         extends: credits_heading
-        position: [CENTER, 956]
+        position: [CENTER, 922]
         text_key: "credits.fonts"
       credits_fonts_1:
         extends: credits_entry
-        position: [CENTER, 996]
+        position: [CENTER, 962]
         text: "Titillium Web - Accademia di Belle Arti di Urbino (SIL OFL 1.1)"
       credits_built_heading:
         extends: credits_heading
-        position: [CENTER, 1066]
+        position: [CENTER, 1032]
         text_key: "credits.built_with"
       credits_built_1:
         extends: credits_entry
-        position: [CENTER, 1106]
+        position: [CENTER, 1072]
         text: "pygame-ce (LGPL 2.1)"
       credits_built_2:
         extends: credits_entry
-        position: [CENTER, 1140]
+        position: [CENTER, 1106]
         text: "pygamine (MIT)"
       # Profile links, closing the scroll a little apart from the sections:
       # platform icon + username, each pair centered as a row. The engine's layout
@@ -850,7 +846,7 @@ panels:
 
       credits_back_button:
         extends: go_back_btn
-        position: [CENTER, 765]
+        position: [CENTER, 731]
       credits_back_button_text:
         extends: go_back_btn_text
         parent: credits_back_button

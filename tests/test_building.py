@@ -29,15 +29,14 @@ def test_age_name_comes_from_the_ages_list(assets):
         assert make_building(age_number=age_number).age == name
 
 
-def test_size_follows_the_composed_sprite_and_the_foot_stays_put(assets):
-    # A one-floor sprite is 50x75 in the world; taller ones scale by the same factors.
+def test_size_follows_the_sprite_and_the_foot_stays_put(assets):
+    # The building is its sprite's size, and every level is taller than the one before.
     heights = [make_building(level=level).height for level in range(1, 12)]
-    assert make_building(level=1).size == (50, 75)
-    assert heights == sorted(heights)  # never shorter than the level before
-    assert heights[3] > heights[2]  # level 4 adds a floor
+    assert heights == sorted(heights) and len(set(heights)) == len(heights)
     for level in range(1, 12):
         b = make_building(level=level)
-        assert b.rect.width == 50
+        assert b.size == b.sprite.get_size()
+        assert b.rect.width == b.sprite.get_width()
         assert (
             b.rect.bottom == b.tile.rect.y + 52
         )  # the foot is 52 px below the tile top

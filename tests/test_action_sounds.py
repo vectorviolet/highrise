@@ -58,8 +58,8 @@ def test_the_config_can_give_every_age_the_same_build_sound(assets):
 
 def test_an_age_without_a_build_sound_is_rejected(assets):
     config = _config()
-    del config["build"]["sand"]
-    with pytest.raises(ValueError, match="sand"):
+    del config["build"]["modern"]
+    with pytest.raises(ValueError, match="modern"):
         ActionSounds.from_config(config, assets)
 
 
