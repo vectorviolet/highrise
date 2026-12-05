@@ -93,26 +93,26 @@ arrival. Board-changing actions (moves, build, sell, NEXT AGE) wait while
 `Buildings.is_busy()`; the one guard is in `GameEventsMixin.handle_game_events`.
 Saving finishes pending merges first. See ADR 0001.
 
-Building sprites are composed from Kenney pieces (`assets/images/buildings/`) by the recipes in
-`config/buildings.yaml` (`gameplay/buildings/sprites.py`), cached per (age, level, door side);
-level N is entry N of `levels`, and `max_building_level` may not exceed the number of entries. The
-only variety is the door side (left or right): random when a building is built, saved in the
-`buildings` table (old saves get a fixed default from row and column), kept by a merge (the
-survivor's side) and an age change. Each level adds one visible change (the `adds` notes in the
-recipes); shutter pieces are kept free for #72. The world and info panel sprites get a thin outline
-(`sprites.outline`, `outline` in the recipes: width and darken factor): the silhouette's outermost
-pixels recolored darker, inside the surface so size, anchor and click area don't change; built once
-with the cached sprite. `scripts/render_building_styles.py` renders the
-sprites for the devlog.
+Building sprites are finished images (the cover-style art, issue #124): `assets/images/buildings/<age>/NN.png`
+(level NN, 01 to 11) and `<age>/boosterN.png` (1 to 5), game size, loaded and cached per (age, level,
+booster) by `gameplay/buildings/sprites.py`. The ages (`wood`, `brick`, `modern`, `glass`; age number N
+is entry N, and `AGES` in `building.py` is that list), the level counts and the file layout are in
+`config/buildings.yaml`; `max_building_level` may not exceed `levels`. `<age>/masks/NN_mask.png` are the
+window masks of each building level (shipped, not used yet: the night windows of #88 will use them).
+There is one orientation and no runtime outline (the art has its own). A building is centered on its
+tile (`tile.rect.x + 68 - width // 2`), its foot 52 px below the tile's top (taller sprites grow up),
+and lifts 10 px when selected. The door side (`gameplay/buildings/door_side.py`) no longer changes how
+a building looks: it is still picked, kept by merges and age changes and saved (the `buildings.door_side`
+column and the `door_side` key of the browser save), so no save migration was needed. The info panel
+shows the board's sprite at one scale for every level (`sprites.panel_sprite`).
 
 Boosters (issue #51) are `Building`s with a `booster_multiplier` (None for a normal building;
 `is_booster`), no payout callback and speed 0. They come from `Buildings.create(..., booster=True)`
 (`Game.create_booster`, the BOOST button, locked until `Game.tasks.boost_unlocked`, see Age tasks) and keep their kind through merges, age changes and saves. Their numbers (price per age,
 multiplier per level, shape per age) are `boosters` in `config/settings.yaml`, checked by
 `gameplay/buildings/boosters.py` (`BoosterConfig`; the shapes themselves are code, selected by
-name); their look is the `boosters` section of `config/buildings.yaml` (the ring piece with a red
-roof; the sprite cache key and the sprite functions take `booster`), and the level counts of both
-must match. The boost belongs to the tile: `Buildings.income_multiplier(building)` is 1 plus the
+name); their look is the `boosterN.png` sprites of each age (the sprite functions take `booster`), and
+`booster_levels` in `config/buildings.yaml` must match the multiplier count. The boost belongs to the tile: `Buildings.income_multiplier(building)` is 1 plus the
 bonuses (multiplier - 1) of every booster covering the building's tile, and
 `Game._on_building_payout` applies it (`Building.boosted_income` keeps the fractions a payout can't
 pay; a merge adds both buildings' fractions and pays the whole dollar through `on_carried_income` (a building never holds 1$ or more), an age change keeps them, a save keeps them in

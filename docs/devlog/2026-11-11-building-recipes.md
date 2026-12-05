@@ -90,5 +90,5 @@ balance pass.
 
 `assets/images/buildings/` holds the 52 pack pieces the recipes use (all four ages: nine floor
 pieces and four roofs each; rock wears the pack's red roofs), listed in `assets/SOURCES.yaml`; the 24
-hand-made PNGs are gone. `max_building_level` is 11. `scripts/render_building_styles.py` renders
-the sheets above from the game's own code.
+hand-made PNGs are gone. `max_building_level` is 11. The render script that made the
+sheets above (`render_building_styles.py`) was removed with the Kenney pieces (#124).

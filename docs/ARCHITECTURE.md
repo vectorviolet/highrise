@@ -13,7 +13,7 @@ __main__.py            Entry point: puts src/ and src/pygamine/ on sys.path, run
 src/app/               Game (the top-level class), its event and save mixins, action sounds
 src/domain/            Pure data (Player: money)
 src/gameplay/          Tilemap, tile selector, age tasks
-src/gameplay/buildings/  Building, the Buildings collection, boosters, sprite recipes
+src/gameplay/buildings/  Building, the Buildings collection, boosters, sprites
 src/gameplay/tiles/    Isometric tile and its geometry
 src/gameplay/clouds/   The drifting background clouds
 src/ui/                Info panel, cash display, odometer, floating texts, dust effect, task list, UI scale
@@ -63,13 +63,14 @@ and applied afterwards, and the board-changing actions (move, build, sell, NEXT 
 `Buildings.is_busy()`. Buildings talk to the game through callbacks (`on_payout`, `on_merge`), see
 [ADR 0001](decisions/0001-building-callbacks.md).
 
-A building's picture is composed from Kenney pieces by the recipes in `config/buildings.yaml`
-(`sprites.py`), cached per age, level and door side, with a thin outline. There are four ages
-(`AGES`: wood, rock, sand, stone); advancing changes every building's look but keeps its level.
+A building's picture is a finished image, `assets/images/buildings/<age>/NN.png` (boosters:
+`boosterN.png`), loaded by `sprites.py` and cached per age, level and booster; the counts and the
+age names are in `config/buildings.yaml`. There are four ages (`AGES`: wood, brick, modern, glass);
+advancing changes every building's look but keeps its level.
 
 Boosters are buildings that earn nothing themselves but raise the income of the buildings on the
 tiles they cover. Their numbers are `boosters` in `config/settings.yaml` (checked by `BoosterConfig`)
-and their look is in `config/buildings.yaml`.
+and their sprites are the `boosterN.png` files of each age.
 
 ## Age tasks
 

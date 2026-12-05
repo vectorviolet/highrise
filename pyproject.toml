@@ -21,8 +21,8 @@ dev = [
     "types-pyyaml>=6.0.12.20261030",
     # Same version as `uvx codespell@...` in ci.yml's spelling job.
     "codespell==2.4.3",
-    # Only the scripts that make pictures use it: capture_readme.py, make_cover.py and
-    # render_building_styles.py.
+    # Only the scripts that make pictures use it: capture_readme.py and
+    # make_cover.py.
     "pillow>=11",
 ]
 

@@ -56,10 +56,10 @@ Only on the [GitHub release](https://github.com/vectorviolet/highrise/releases/l
 
 - Uses AI: yes
 - Kinds: Graphics, Text & Dialog, Code
-- Graphics: the icon, cover, banner and key arts (made with OpenAI Codex). Text & Dialog: the store text, README and the Turkish strings (drafted with Claude, reviewed by the owner). Code: Claude Code as a coding assistant. Not Sounds: the sound effects are Kenney's CC0 packs and the music is by Sakura Girl.
+- Graphics: the icon, cover, banner, key arts, buildings, boosters and board tile (made with OpenAI Codex). Text & Dialog: the store text, README and the Turkish strings (drafted with Claude, reviewed by the owner). Code: Claude Code as a coding assistant. Not Sounds: the sound effects are Kenney's CC0 packs and the music is by Sakura Girl.
 - Statement of AI usage (shown publicly):
 
-> Built with Claude Code as a coding assistant; game design, art direction, playtesting and review by the developer. The game icon, the cover, the banner and the key arts were generated with OpenAI Codex and post-processed. The in-game buildings, UI and sounds are Kenney's CC0 packs.
+> Built with Claude Code as a coding assistant; game design, art direction, playtesting and review by the developer. The game icon, the cover, the banner, the key arts, the buildings, the boosters and the board tile were generated with OpenAI Codex and post-processed. The in-game UI and sounds are Kenney's CC0 packs.
 
 ## Download and install instructions
 
@@ -82,7 +82,7 @@ Upload in this order (1920x1080):
 1. `docs/screenshots/02_build_mode.png`
 2. `docs/screenshots/03_inspection.png`
 3. `docs/screenshots/01_main_menu.png`
-4. `docs/devlog/img/screenshots-2026-11/later-age-sand.png`
+4. `docs/devlog/img/screenshots-2026-12/later-age-modern.png`
 
 ## Theme
 
