@@ -53,7 +53,7 @@ Option C, with one orientation, approved by the owner. The files are `assets/ima
   recipes), the Hexagon Buildings and Isometric Landscape packs, their licenses and their credits.
 - No runtime outline: the art has its own. The anchor and the 10 px lift of a selected building are
   the numbers of the approved mock-up (they matched the old ones); the sprite is centered on the tile
-  by its own width, since the new sprites differ in width (66 to 102 px).
+  (the tile is 132 px wide, so its middle is 66 px in; the mock-up used 68) by its own width, since the new sprites differ in width (66 to 102 px).
 - The door side is no longer used for drawing. It is still picked, kept and saved, so a save stays
   readable by older versions and no migration is needed.
 - The info panel shows the sprite at 1x (its box grew to 102x212 to fit the widest and tallest).

@@ -835,7 +835,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             income_fraction=income_fraction,
         )
         self.buildings.append(new_building)
-        self.buildings.sort_by_column()
+        self.buildings.sort_by_depth()
 
         # Buildings are also added while a save loads, before the game panel exists.
         if (

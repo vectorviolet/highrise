@@ -105,7 +105,7 @@ def test_a_building_is_centered_on_its_tile_with_its_foot_52_px_down(assets):
         for level in (1, 5, 11):
             b = Building(level, age, tile, door_side="left", on_payout=None)
             assert b.width == b.sprite.get_width()
-            assert b.unselected_position.x == tile.rect.x + 68 - b.width // 2
+            assert b.unselected_position.x == tile.rect.centerx - b.width // 2
             assert b.unselected_position.y + b.height == tile.rect.y + 52
             assert b.selected_position == b.unselected_position - (0, 10)
 
@@ -173,3 +173,29 @@ def test_new_buildings_get_a_random_side_and_a_given_side_is_kept(assets, monkey
 def test_default_door_side_is_deterministic_and_uses_both_sides():
     assert default_door_side(1, 1) == default_door_side(1, 1)
     assert {default_door_side(r, c) for r in (1, 2) for c in (1, 2)} == set(DOOR_SIDES)
+
+
+def test_importing_the_buildings_from_another_folder_finds_the_config(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    src = ROOT / "src"
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join([str(src), str(src / "pygamine")]),
+        "SDL_VIDEODRIVER": "dummy",
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from gameplay.buildings.building import AGES; print(AGES)",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "'glass'" in result.stdout

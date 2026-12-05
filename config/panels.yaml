@@ -699,6 +699,7 @@ panels:
           - credits_dev_1
           - credits_art_heading
           - credits_art_1
+          - credits_art_1b
           - credits_art_3
           - credits_art_4
           - credits_ui_heading
@@ -743,82 +744,86 @@ panels:
       credits_art_1:
         extends: credits_entry
         position: [CENTER, 250]
-        text: "Buildings and tiles: OpenAI Codex (MIT)"
-      credits_art_3:
+        text_key: "credits.buildings_art_1"
+      credits_art_1b:
         extends: credits_entry
         position: [CENTER, 284]
+        text_key: "credits.buildings_art_2"
+      credits_art_3:
+        extends: credits_entry
+        position: [CENTER, 318]
         text: "Kenney - Background Elements Remastered (CC0)"
       credits_art_4:
         extends: credits_entry
-        position: [CENTER, 318]
+        position: [CENTER, 352]
         text: "Kenney - Cursor Pack (CC0)"
       credits_ui_heading:
         extends: credits_heading
-        position: [CENTER, 388]
+        position: [CENTER, 422]
         text_key: "credits.ui"
       credits_ui_1:
         extends: credits_entry
-        position: [CENTER, 428]
+        position: [CENTER, 462]
         text: "Kenney - UI Pack (CC0)"
       credits_ui_2:
         extends: credits_entry
-        position: [CENTER, 462]
+        position: [CENTER, 496]
         text: "Kenney - Game Icons (CC0)"
       credits_sound_heading:
         extends: credits_heading
-        position: [CENTER, 532]
+        position: [CENTER, 566]
         text_key: "credits.sound"
       credits_sound_1:
         extends: credits_entry
-        position: [CENTER, 572]
+        position: [CENTER, 606]
         text: "Kenney - UI Pack (CC0)"
       credits_sound_2:
         extends: credits_entry
-        position: [CENTER, 606]
+        position: [CENTER, 640]
         text: "Kenney - Impact Sounds (CC0)"
       credits_sound_3:
         extends: credits_entry
-        position: [CENTER, 640]
+        position: [CENTER, 674]
         text: "Kenney - Interface Sounds (CC0)"
       credits_sound_4:
         extends: credits_entry
-        position: [CENTER, 674]
+        position: [CENTER, 708]
         text: "Kenney - Sci-Fi Sounds (CC0)"
       credits_music_heading:
         extends: credits_heading
-        position: [CENTER, 744]
+        position: [CENTER, 778]
         text_key: "credits.music"
       credits_music_1:
         extends: credits_entry
-        position: [CENTER, 784]
+        position: [CENTER, 818]
         text: "Music : Sakura Girl - Day Off"
       credits_music_2:
         extends: credits_entry
-        position: [CENTER, 818]
+        position: [CENTER, 852]
         text: "Link : youtu.be/vAv9KtrU_5c"
       credits_music_3:
         extends: credits_entry
-        position: [CENTER, 852]
+        position: [CENTER, 886]
         text: "CC BY 3.0"
       credits_fonts_heading:
         extends: credits_heading
-        position: [CENTER, 922]
+        position: [CENTER, 956]
         text_key: "credits.fonts"
       credits_fonts_1:
         extends: credits_entry
-        position: [CENTER, 962]
+        position: [CENTER, 996]
         text: "Titillium Web - Accademia di Belle Arti di Urbino (SIL OFL 1.1)"
       credits_built_heading:
         extends: credits_heading
-        position: [CENTER, 1032]
+        position: [CENTER, 1066]
         text_key: "credits.built_with"
       credits_built_1:
         extends: credits_entry
-        position: [CENTER, 1072]
+        position: [CENTER, 1106]
         text: "pygame-ce (LGPL 2.1)"
       credits_built_2:
         extends: credits_entry
-        position: [CENTER, 1106]
+        position: [CENTER, 1140]
         text: "pygamine (MIT)"
       # Profile links, closing the scroll a little apart from the sections:
       # platform icon + username, each pair centered as a row. The engine's layout
@@ -846,7 +851,7 @@ panels:
 
       credits_back_button:
         extends: go_back_btn
-        position: [CENTER, 731]
+        position: [CENTER, 765]
       credits_back_button_text:
         extends: go_back_btn_text
         parent: credits_back_button

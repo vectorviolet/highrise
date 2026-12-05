@@ -32,8 +32,12 @@ def _axis_arrived(velocity: float, position: float, target: float) -> bool:
     )
 
 
-def _column(building: "Building") -> int:
-    return building.tile.column_number
+def _depth(building: "Building") -> tuple[int, int]:
+    """Where the building's tile is on the screen: lower tiles are in front and are drawn later,
+    left to right within a row of the screen."""
+    # unselected_rect: the hover lift of a selected tile must not reorder the buildings.
+    rect = building.tile.unselected_rect
+    return rect.y, rect.x
 
 
 class Building(StateObject):
@@ -115,8 +119,9 @@ class Building(StateObject):
 
     def set_position_from_tile(self, tile: Tile) -> None:
         # The foot stays 52 px below the tile's top whatever the height, so taller sprites grow up;
-        # the sprite is centered on the tile (its middle is 68 px right of the tile's left edge).
-        x, y = tile.rect.x + 68 - self.width // 2, tile.rect.y + 52 - self.height
+        # the sprite is centered on the tile.
+        x = tile.rect.x + tile.rect.width // 2 - self.width // 2
+        y = tile.rect.y + 52 - self.height
         self.unselected_position = Vector2(x, y)
         self.selected_position = Vector2(x, y - 10)
 
@@ -219,8 +224,10 @@ class Buildings(list[Building]):
         """Moving, or an arrived merge is still waiting for its next-frame finish."""
         return self.is_moving() or any(b.should_destroy for b in self)
 
-    def sort_by_column(self) -> None:
-        self.sort(key=_column)
+    def sort_by_depth(self) -> None:
+        """Back to front by screen position (tile y, then x), the order `draw` needs now that
+        sprites are wider than a tile's gap and overlap their neighbors."""
+        self.sort(key=_depth)
 
     def get_build_cost(self) -> int:
         return (self.age_number + 1) * 100
@@ -312,7 +319,7 @@ class Buildings(list[Building]):
         for building in merges:
             self._finish_merge(building)
         if merges:
-            self.sort_by_column()
+            self.sort_by_depth()
 
     @staticmethod
     def _snap_idle(building: Building) -> None:
@@ -364,7 +371,7 @@ class Buildings(list[Building]):
         axis = self._axis_for(rotation, tilemap)
         for line in range(axis.line_count):
             self._resolve_line(line, axis, max_level)
-        self.sort_by_column()
+        self.sort_by_depth()
 
     @staticmethod
     def _axis_for(rotation: str, tilemap) -> _MoveAxis:

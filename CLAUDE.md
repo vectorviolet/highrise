@@ -88,7 +88,7 @@ collection's `on_payout` callback (`(building, amount)`) is passed in. `Building
 as a keyword-only argument (`None` for no income), so it can't be forgotten.
 `on_merge` delegates the merge sound to `Game`; the collection has no
 asset/audio dependency. Merges are collected during movement checks and applied
-after iteration, then sorted by column. Keep the existing next-frame merge after
+after iteration, then sorted back to front (`sort_by_depth`). Keep the existing next-frame merge after
 arrival. Board-changing actions (moves, build, sell, NEXT AGE) wait while
 `Buildings.is_busy()`; the one guard is in `GameEventsMixin.handle_game_events`.
 Saving finishes pending merges first. See ADR 0001.
@@ -100,11 +100,11 @@ is entry N, and `AGES` in `building.py` is that list), the level counts and the 
 `config/buildings.yaml`; `max_building_level` may not exceed `levels`. `<age>/masks/NN_mask.png` are the
 window masks of each building level (shipped, not used yet: the night windows of #88 will use them).
 There is one orientation and no runtime outline (the art has its own). A building is centered on its
-tile (`tile.rect.x + 68 - width // 2`), its foot 52 px below the tile's top (taller sprites grow up),
+tile (`tile.rect.centerx - width // 2`), its foot 52 px below the tile's top (taller sprites grow up),
 and lifts 10 px when selected. The door side (`gameplay/buildings/door_side.py`) no longer changes how
 a building looks: it is still picked, kept by merges and age changes and saved (the `buildings.door_side`
 column and the `door_side` key of the browser save), so no save migration was needed. The info panel
-shows the board's sprite at one scale for every level (`sprites.panel_sprite`).
+shows the board's sprite at one scale for every level (`sprites.panel_sprite`). The sprites are wider than a tile's gap and overlap their neighbors, so `Buildings.sort_by_depth` keeps the list (the draw order) back to front by the tile's screen position (`unselected_rect` y, then x), after every build, load, move, merge and age change.
 
 Boosters (issue #51) are `Building`s with a `booster_multiplier` (None for a normal building;
 `is_booster`), no payout callback and speed 0. They come from `Buildings.create(..., booster=True)`

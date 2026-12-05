@@ -202,11 +202,9 @@ def resized(image: Image.Image, width: int) -> Image.Image:
 
 def save_png(image: Image.Image, path: Path, width: int = MAX_WIDTH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Flat pixel art: one 256-color palette (no dithering) is a third of the size of RGB.
-    indexed = resized(image, width).quantize(
-        colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
-    )
-    indexed.save(path, optimize=True)
+    # Full color (RGB): the painted art has gradients that a 256-color palette bands. Only the
+    # GIF (save_gif) needs a palette.
+    resized(image, width).convert("RGB").save(path, optimize=True)
     print(f"Captured {path}")
 
 

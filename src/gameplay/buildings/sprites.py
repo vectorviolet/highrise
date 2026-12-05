@@ -7,14 +7,13 @@ the info panel shows. Both are cached, so nothing is built per frame.
 """
 
 from functools import cache
-from pathlib import Path
-
 import pygame
 import yaml
 from pygamine import ImagePath
 from pygamine import load_image
+from pygamine import resource_path
 
-CONFIG_PATH = Path("config/buildings.yaml")
+CONFIG_PATH = resource_path("config", "buildings.yaml")  # from any folder
 SPRITE_FOLDER = "buildings"
 
 
@@ -39,7 +38,7 @@ def checked_max_level(max_level: int) -> int:
     if max_level > level_count():
         raise ValueError(
             f"max_building_level {max_level} is more than the {level_count()} levels "
-            f"in {CONFIG_PATH.as_posix()}"
+            f"in config/buildings.yaml"
         )
     return max_level
 
