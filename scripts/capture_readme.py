@@ -30,6 +30,12 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "src" / "pygamine"))
 os.chdir(ROOT)  # the game reads config/ and assets/ relative to the repo root
 
+from gameplay import day_night  # noqa: E402
+
+# The README pictures never show the day and night prototype, even if the shell has it on.
+os.environ.pop(day_night.ENV_LOOK, None)
+os.environ.pop(day_night.ENV_SECONDS, None)
+
 import pygame  # noqa: E402
 from PIL import Image  # noqa: E402
 
