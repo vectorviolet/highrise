@@ -309,7 +309,7 @@ def test_changing_the_age_keeps_every_door_side(assets):
     buildings.set_age(2)
 
     assert [b.door_side for b in buildings] == ["right", "left"]
-    assert [b.age for b in buildings] == ["sand", "sand"]
+    assert [b.age for b in buildings] == ["modern", "modern"]
 
 
 def test_the_top_level_is_eleven_two_tens_merge_and_two_elevens_do_not(assets):

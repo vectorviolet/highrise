@@ -1521,7 +1521,7 @@ def test_a_new_booster_in_the_current_age_is_that_age(assets):
 
     game.create_booster()
 
-    assert game.buildings[0].age == "sand"
+    assert game.buildings[0].age == "modern"
 
 
 def test_a_payout_on_a_boosted_tile_is_multiplied(assets):

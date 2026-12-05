@@ -4,12 +4,13 @@ from typing import Callable, SupportsIndex
 
 from pygame import Vector2
 from gameplay.buildings import sprites
+from gameplay.buildings.door_side import DOOR_SIDES, random_door_side
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.tiles.tile import Tile
 from pygamine import StateObject
 from pygamine import Rigidbody2D
 
-AGES = ["wood", "rock", "sand", "stone"]
+AGES = list(sprites.age_names())
 
 
 @dataclass
@@ -108,15 +109,14 @@ class Building(StateObject):
         return self.require_component(Rigidbody2D)
 
     def __set_size(self) -> None:
-        # Cached per (age, level, door side): nothing is composed per frame.
-        self.sprite = sprites.game_sprite(
-            self.age, self.level, self.door_side, self.is_booster
-        )
+        # Cached per (age, level, booster); the door side doesn't change the picture.
+        self.sprite = sprites.game_sprite(self.age, self.level, self.is_booster)
         self.size = self.width, self.height = self.sprite.get_size()
 
     def set_position_from_tile(self, tile: Tile) -> None:
-        # The foot stays 52 px below the tile's top whatever the height, so taller sprites grow up.
-        x, y = tile.rect.x + 43, tile.rect.y + 52 - self.height
+        # The foot stays 52 px below the tile's top whatever the height, so taller sprites grow up;
+        # the sprite is centered on the tile (its middle is 68 px right of the tile's left edge).
+        x, y = tile.rect.x + 68 - self.width // 2, tile.rect.y + 52 - self.height
         self.unselected_position = Vector2(x, y)
         self.selected_position = Vector2(x, y - 10)
 
@@ -180,15 +180,15 @@ class Buildings(list[Building]):
     ) -> Building:
         """Construct a building with the collection's payout callback, without adding it.
 
-        `door_side=None` means a new building: it gets a random side. Pass the side of an
-        existing building to keep it. A `booster` earns nothing (no payout callback) and
-        carries its level's multiplier."""
+        `door_side=None` means a new building: it gets a random side (only saved, see
+        gameplay/buildings/door_side.py). Pass the side of an existing building to keep it. A
+        `booster` earns nothing (no payout callback) and carries its level's multiplier."""
         age = self.age_number if age_number is None else age_number
         if door_side is not None:
             side = door_side
         else:
-            # A booster has no door: its sprite ignores the side, so it gets a fixed one.
-            side = sprites.DOOR_SIDES[0] if booster else sprites.random_door_side()
+            # A booster has no door, so it gets a fixed side.
+            side = DOOR_SIDES[0] if booster else random_door_side()
         return Building(
             level,
             age,

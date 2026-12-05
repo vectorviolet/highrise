@@ -1,4 +1,4 @@
-"""Building sprites composed from the recipes in config/buildings.yaml."""
+"""Building sprites: the finished images under assets/images/buildings/<age>/."""
 
 from pathlib import Path
 
@@ -9,135 +9,11 @@ import yaml
 from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
+from gameplay.buildings.door_side import DOOR_SIDES, default_door_side
 from gameplay.tiles.tile import Tile
 
 ROOT = Path(__file__).resolve().parent.parent
-PIECES = ROOT / "assets" / "images" / "buildings"
-
-
-def pixels(surface: pygame.Surface) -> bytes:
-    return pygame.image.tobytes(surface, "RGBA")
-
-
-def test_every_piece_the_recipes_ask_for_exists_as_a_file():
-    names = sprites.all_piece_names()
-    assert names  # a recipe file that asks for nothing would pass the check below
-    assert [n for n in sorted(names) if not (PIECES / f"{n}.png").is_file()] == []
-
-
-def test_every_floor_piece_has_the_recipe_floor_size(assets):
-    floor_size = tuple(sprites.recipes()["floor_size"])
-    for age in AGES:
-        for level in range(1, sprites.level_count() + 1):
-            for side in sprites.DOOR_SIDES:
-                for name in sprites.piece_names(age, level, side)[0]:
-                    assert sprites.piece(name).get_size() == floor_size, name
-
-
-def test_every_asset_piece_is_used_by_a_recipe():
-    assert {p.stem for p in PIECES.glob("*.png")} == sprites.all_piece_names()
-
-
-def test_recipes_cover_every_age_and_the_configured_max_level(assets):
-    settings = yaml.safe_load(
-        (ROOT / "config/settings.yaml").read_text(encoding="utf-8")
-    )
-    max_level = settings["gameplay"]["max_building_level"]
-    assert max_level == 11
-    assert sprites.level_count() == max_level
-    assert set(sprites.recipes()["ages"]) == set(AGES)
-    for age in AGES:
-        for level in range(1, max_level + 1):
-            for side in sprites.DOOR_SIDES:
-                assert sprites.compose(age, level, side).get_width() in (65, 66)
-
-
-def test_checked_max_level_rejects_a_level_without_a_recipe():
-    assert sprites.checked_max_level(sprites.level_count()) == sprites.level_count()
-    with pytest.raises(ValueError, match="levels"):
-        sprites.checked_max_level(sprites.level_count() + 1)
-
-
-def test_every_level_looks_different_from_the_one_before(assets):
-    for age in AGES:
-        looks = [
-            pixels(sprites.compose(age, level, "left"))
-            for level in range(1, sprites.level_count() + 1)
-        ]
-        assert len(set(looks)) == len(looks), age
-
-
-def test_every_age_has_the_same_structure_at_each_level():
-    ages = sprites.recipes()["ages"]
-    for level in range(1, sprites.level_count() + 1):
-        for side in sprites.DOOR_SIDES:
-            structures = set()
-            for age, prefixes in ages.items():
-                floors, roof = sprites.piece_names(age, level, side)
-                structures.add(
-                    (
-                        tuple(n.removeprefix(prefixes["floor"]) for n in floors),
-                        roof.removeprefix(prefixes["roof"]),
-                    )
-                )
-            assert len(structures) == 1, (level, side)
-
-
-def test_door_side_mirrors_the_door_floor_and_leaves_symmetric_floors(assets):
-    assert sprites.piece_names("wood", 5, "left")[0] == ["woodGateLeft", "woodWindows"]
-    assert sprites.piece_names("wood", 5, "right")[0] == [
-        "woodGateRight",
-        "woodWindows",
-    ]
-    assert pixels(sprites.compose("wood", 5, "left")) != pixels(
-        sprites.compose("wood", 5, "right")
-    )
-
-
-def test_the_pack_door_window_piece_has_its_door_on_the_right(assets):
-    # The pack's DoorWindow has the door on the right face, so "left" is the mirror.
-    assert sprites.piece_names("rock", 2, "left")[0] == ["rockDoorWindowMirror"]
-    assert sprites.piece_names("rock", 2, "right")[0] == ["rockDoorWindow"]
-
-
-def test_sprites_are_composed_once_per_age_level_and_side(assets):
-    assert sprites.compose("sand", 4, "left") is sprites.compose("sand", 4, "left")
-    assert sprites.game_sprite("sand", 4, "left") is sprites.game_sprite(
-        "sand", 4, "left"
-    )
-    assert sprites.compose("sand", 4, "left") is not sprites.compose("sand", 4, "right")
-    first = Building(4, 2, Tile(1, 1), door_side="left", on_payout=None)
-    second = Building(4, 2, Tile(2, 2), door_side="left", on_payout=None)
-    assert first.sprite is second.sprite  # no compositing per building
-
-
-def test_every_sprite_is_as_wide_as_its_widest_piece(assets):
-    # Sand and stone RoofStraight are a pixel wider than the floors: nothing is clipped.
-    widest = {}
-    for age in AGES:
-        for level in range(1, sprites.level_count() + 1):
-            floors, roof = sprites.piece_names(age, level, "left")
-            width = max(sprites.piece(n).get_width() for n in [*floors, roof])
-            assert sprites.compose(age, level, "left").get_width() == width
-            widest[age] = max(widest.get(age, 0), width)
-    assert widest["sand"] == widest["stone"] == 66
-    assert widest["wood"] == widest["rock"] == 65
-
-
-def test_a_one_floor_sprite_is_75_tall_in_every_age(assets):
-    for age in AGES:
-        for level in (1, 2, 3):
-            assert sprites.game_sprite(age, level, "left").get_size() == (50, 75), age
-
-
-def test_taller_sprites_scale_by_the_same_factor_and_keep_the_width(assets):
-    for age in AGES:
-        for level in range(1, sprites.level_count() + 1):
-            full = sprites.compose(age, level, "left")
-            assert sprites.game_sprite(age, level, "left").get_size() == (
-                50,
-                round(full.get_height() * 75 / 89),
-            )
+SPRITES = ROOT / "assets" / "images" / "buildings"
 
 
 def covered(surface: pygame.Surface) -> pygame.Rect:
@@ -149,195 +25,151 @@ def covered(surface: pygame.Surface) -> pygame.Rect:
     )
 
 
-def test_panel_sprite_is_the_board_sprite_at_one_scale_for_every_level(assets):
-    for box in [(60, 185), (66, 204), (75, 231)]:  # the info image at 100%, 110%, 125%
-        factor = box[1] / sprites.tallest_world_height()
-        for age in AGES:
-            for side in sprites.DOOR_SIDES:
-                for level in range(1, sprites.level_count() + 1):
-                    shown = sprites.panel_sprite(age, level, side, box)
-                    world = sprites.game_sprite(age, level, side)
-                    assert shown.get_size() == box
-                    bounds = covered(shown)
-                    assert bounds.height == pytest.approx(
-                        world.get_height() * factor, abs=6
-                    )
-                    assert bounds.width == pytest.approx(
-                        world.get_width() * factor, abs=6
-                    )
-                    assert bounds.top <= 2  # the roof tip is at the top
-                    assert abs(bounds.centerx - box[0] / 2) <= 2
+def test_the_ages_are_the_four_cover_style_ones_in_order():
+    assert AGES == ["wood", "brick", "modern", "glass"]
+    assert sorted(p.name for p in SPRITES.iterdir()) == sorted(AGES)
 
 
-def test_the_tallest_building_fills_the_panel_box_height(assets):
-    box = (60, 185)
-    tallest = max(
-        covered(sprites.panel_sprite(age, 11, "left", box)).height for age in AGES
+def test_the_counts_in_the_config_match_the_settings():
+    settings = yaml.safe_load(
+        (ROOT / "config/settings.yaml").read_text(encoding="utf-8")
     )
-    assert tallest == pytest.approx(box[1], abs=4)
+    assert sprites.level_count() == settings["gameplay"]["max_building_level"] == 11
+    assert sprites.level_count(booster=True) == len(settings["boosters"]["multipliers"])
+    assert set(settings["boosters"]["price"]) == set(AGES)
 
 
-def test_panel_sprite_has_the_boards_door_side(assets):
-    box = (60, 185)
-    left = pygame.image.tobytes(sprites.panel_sprite("rock", 5, "left", box), "RGBA")
-    right = pygame.image.tobytes(sprites.panel_sprite("rock", 5, "right", box), "RGBA")
-    assert left != right
+def test_every_age_has_exactly_the_files_the_config_asks_for():
+    expected = {f"{n:02d}.png" for n in range(1, sprites.level_count() + 1)}
+    expected |= {f"booster{n}.png" for n in range(1, sprites.level_count(True) + 1)}
+    expected.add("masks")
+    for age in AGES:
+        assert {p.name for p in (SPRITES / age).iterdir()} == expected, age
+        masks = {p.name for p in (SPRITES / age / "masks").iterdir()}
+        assert masks == {
+            f"{n:02d}_mask.png" for n in range(1, sprites.level_count() + 1)
+        }
+
+
+@pytest.mark.parametrize("booster", [False, True])
+def test_every_age_and_level_sprite_loads(assets, booster):
+    for age in AGES:
+        for level in range(1, sprites.level_count(booster) + 1):
+            sprite = sprites.game_sprite(age, level, booster)
+            assert sprite.get_width() > 0 and sprite.get_height() > 0, (age, level)
+            assert covered(sprite).height > sprite.get_height() // 2, (age, level)
+
+
+def test_every_level_mask_is_as_big_as_its_sprite(assets):
+    for age in AGES:
+        for level in range(1, sprites.level_count() + 1):
+            mask = pygame.image.load(SPRITES / age / "masks" / f"{level:02d}_mask.png")
+            assert mask.get_size() == sprites.game_sprite(age, level).get_size()
+
+
+def test_checked_max_level_rejects_a_level_without_a_sprite():
+    assert sprites.checked_max_level(sprites.level_count()) == sprites.level_count()
+    with pytest.raises(ValueError, match="levels"):
+        sprites.checked_max_level(sprites.level_count() + 1)
+
+
+def test_a_level_outside_the_ladder_or_an_unknown_age_is_refused(assets):
+    with pytest.raises(AssertionError):
+        sprites.game_sprite("wood", sprites.level_count() + 1)
+    with pytest.raises(AssertionError):
+        sprites.game_sprite("wood", 0)
+    with pytest.raises(AssertionError):
+        sprites.game_sprite("rock", 1)
+
+
+def test_buildings_grow_taller_with_every_level(assets):
+    for age in AGES:
+        heights = [
+            sprites.game_sprite(age, n).get_height()
+            for n in range(1, sprites.level_count() + 1)
+        ]
+        assert heights == sorted(heights) and len(set(heights)) > 6, age
+
+
+def test_a_sprite_is_loaded_once_and_shared_by_every_building(assets):
+    assert sprites.game_sprite("brick", 4) is sprites.game_sprite("brick", 4)
+    assert sprites.game_sprite("brick", 4) is not sprites.game_sprite("brick", 4, True)
+    first = Building(4, 1, Tile(1, 1), door_side="left", on_payout=None)
+    second = Building(4, 1, Tile(2, 2), door_side="right", on_payout=None)
+    assert first.sprite is second.sprite  # one orientation: the door side is not drawn
+
+
+def test_a_building_is_centered_on_its_tile_with_its_foot_52_px_down(assets):
+    tile = Tile(2, 3)
+    for age in range(len(AGES)):
+        for level in (1, 5, 11):
+            b = Building(level, age, tile, door_side="left", on_payout=None)
+            assert b.width == b.sprite.get_width()
+            assert b.unselected_position.x == tile.rect.x + 68 - b.width // 2
+            assert b.unselected_position.y + b.height == tile.rect.y + 52
+            assert b.selected_position == b.unselected_position - (0, 10)
+
+
+def test_panel_sprite_is_the_board_sprite_at_one_scale_for_every_level(assets):
+    tall, wide = sprites.tallest_world_height(), sprites.widest_world_width()
+    for box in [(wide, tall), (round(wide * 1.1), round(tall * 1.1)), (wide, tall * 2)]:
+        factor = min(box[1] / tall, box[0] / wide)
+        for age in AGES:
+            for level in range(1, sprites.level_count() + 1):
+                shown = sprites.panel_sprite(age, level, box)
+                world = sprites.game_sprite(age, level)
+                assert shown.get_size() == box
+                bounds, own = covered(shown), covered(world)
+                left = (box[0] - round(world.get_width() * factor)) // 2
+                # The picture as the board draws it, scaled by one factor, hanging from the
+                # top and centered (its own transparent margins scale with it).
+                assert bounds.height == pytest.approx(own.height * factor, abs=4)
+                assert bounds.width == pytest.approx(own.width * factor, abs=4)
+                assert bounds.top == pytest.approx(own.top * factor, abs=3)
+                assert bounds.left == pytest.approx(left + own.left * factor, abs=3)
+
+
+def test_panel_sprite_at_the_natural_size_is_the_unscaled_board_sprite(assets):
+    box = (sprites.widest_world_width(), sprites.tallest_world_height())
+    shown = sprites.panel_sprite("glass", 11, box)
+    world = sprites.game_sprite("glass", 11)
+    x = (box[0] - world.get_width()) // 2
+    assert pygame.image.tobytes(
+        shown.subsurface((x, 0, *world.get_size())), "RGBA"
+    ) == (pygame.image.tobytes(world, "RGBA"))
 
 
 def test_panel_sprite_is_cached(assets):
-    assert sprites.panel_sprite("rock", 5, "right", (60, 185)) is sprites.panel_sprite(
-        "rock", 5, "right", (60, 185)
+    box = (60, 185)
+    assert sprites.panel_sprite("brick", 5, box) is sprites.panel_sprite(
+        "brick", 5, box
     )
 
 
+def test_the_panel_box_math_uses_the_real_extremes_and_no_sprite_is_wider_than_a_tile(
+    assets,
+):
+    assert sprites.tallest_world_height() == max(
+        sprites.game_sprite(a, n, b).get_height()
+        for b in (False, True)
+        for a in AGES
+        for n in range(1, sprites.level_count(b) + 1)
+    )
+    assert sprites.widest_world_width() <= Tile(1, 1).rect.width
+
+
 def test_new_buildings_get_a_random_side_and_a_given_side_is_kept(assets, monkeypatch):
+    from gameplay.buildings import door_side
+
     buildings = Buildings(boosters=BoosterConfig.load(AGES))
     tile = Tile(1, 1)
-    monkeypatch.setattr(sprites, "choice", lambda sides: sides[1])
+    monkeypatch.setattr(door_side, "choice", lambda sides: sides[1])
     assert buildings.create(1, tile).door_side == "right"
-    monkeypatch.setattr(sprites, "choice", lambda sides: sides[0])
+    monkeypatch.setattr(door_side, "choice", lambda sides: sides[0])
     assert buildings.create(1, tile).door_side == "left"
     assert buildings.create(1, tile, door_side="right").door_side == "right"
 
 
 def test_default_door_side_is_deterministic_and_uses_both_sides():
-    assert sprites.default_door_side(1, 1) == sprites.default_door_side(1, 1)
-    assert {sprites.default_door_side(r, c) for r in (1, 2) for c in (1, 2)} == set(
-        sprites.DOOR_SIDES
-    )
-
-
-def rgb_close(color, expected, tolerance=1):
-    return all(abs(a - b) <= tolerance for a, b in zip(color[:3], expected))
-
-
-def square(size=8, inset=1, side=6, color=(200, 100, 50, 255)):
-    """A transparent surface with one opaque square (side x side) at (inset, inset)."""
-    surface = pygame.Surface((size, size), pygame.SRCALPHA)
-    pygame.draw.rect(surface, color, (inset, inset, side, side))
-    return surface
-
-
-def test_the_outline_settings_are_a_width_and_a_darkening_factor(assets):
-    assert sprites.outline_settings() == (1, 0.55)
-
-
-@pytest.mark.parametrize("booster", [False, True])
-def test_outlined_sprites_are_cached_and_keep_size_and_foot(assets, booster):
-    for fetch in (
-        lambda: sprites.game_sprite("stone", 3, "left", booster),
-        lambda: sprites.panel_sprite("stone", 3, "left", (60, 185), booster),
-    ):
-        assert fetch() is fetch()
-    full = sprites.compose("stone", 3, "left", booster)
-    plain = pygame.transform.scale(full, sprites.world_size(full))
-    outlined = sprites.game_sprite("stone", 3, "left", booster)
-    assert outlined.get_size() == plain.get_size()
-    # The outline recolors pixels but never adds or removes any: the alpha mask (so the click
-    # area and the foot on the bottom row) is the plain sprite's.
-    assert pixels(outlined)[3::4] == pixels(plain)[3::4]
-
-
-@pytest.mark.parametrize("booster", [False, True])
-def test_real_sprites_get_a_darker_but_colored_rim(assets, booster):
-    full = sprites.compose("rock", 4, "right", booster)
-    plain = pygame.transform.scale(full, sprites.world_size(full))
-    outlined = sprites.game_sprite("rock", 4, "right", booster)
-    changed = [
-        (x, y)
-        for x in range(plain.get_width())
-        for y in range(plain.get_height())
-        if outlined.get_at((x, y)) != plain.get_at((x, y))
-    ]
-    assert changed
-    # Every changed pixel is darker (never brighter) and keeps its alpha.
-    for pos in changed:
-        assert sum(outlined.get_at(pos)[:3]) < sum(plain.get_at(pos)[:3])
-        assert outlined.get_at(pos).a == plain.get_at(pos).a
-    # Colored, not gray: some rim pixel keeps a clear hue (its channels differ).
-    assert any(
-        max(outlined.get_at(p)[:3]) - min(outlined.get_at(p)[:3]) > 15 for p in changed
-    )
-
-
-def test_outline_of_a_square_darkens_exactly_its_rim(assets):
-    result = sprites.outline(square())  # solid 1..6 in x and y
-    rim = {
-        (x, y) for x in range(1, 7) for y in range(1, 7) if x in (1, 6) or y in (1, 6)
-    }
-    for x in range(8):
-        for y in range(8):
-            color = result.get_at((x, y))
-            if (x, y) in rim:
-                assert rgb_close(color, (110, 55, 27), 2) and color.a == 255, (x, y)
-            elif 1 <= x <= 6 and 1 <= y <= 6:
-                assert color == (200, 100, 50, 255), (x, y)
-            else:
-                assert color.a == 0, (x, y)
-
-
-def test_outline_on_the_surface_edge_counts_as_a_rim(assets):
-    result = sprites.outline(square(size=4, inset=0, side=4))  # fills the whole surface
-    assert rgb_close(result.get_at((0, 0)), (110, 55, 27), 2)
-    assert rgb_close(result.get_at((3, 1)), (110, 55, 27), 2)
-    assert result.get_at((1, 1)) == (200, 100, 50, 255)
-    assert result.get_at((2, 2)) == (200, 100, 50, 255)
-
-
-def test_outline_width_two_is_two_pixels_deep(assets, monkeypatch):
-    monkeypatch.setitem(sprites.recipes()["outline"], "width", 2)
-    result = sprites.outline(square(size=10, inset=1, side=8))  # solid 1..8
-    for pos in [(1, 4), (2, 4), (7, 4), (8, 4), (4, 1), (4, 2), (4, 7), (4, 8)]:
-        assert rgb_close(result.get_at(pos), (110, 55, 27), 2), pos
-    for pos in [(3, 4), (4, 4), (6, 4), (4, 3), (4, 6)]:
-        assert result.get_at(pos) == (200, 100, 50, 255), pos
-    assert result.get_at((0, 4)).a == 0
-
-
-def test_the_panel_sprite_is_outlined_too(assets, monkeypatch):
-    box = (60, 185)
-    shown = sprites.panel_sprite("wood", 5, "left", box)
-    monkeypatch.setitem(sprites.recipes()["outline"], "width", 0)
-    plain = sprites.panel_sprite.__wrapped__("wood", 5, "left", box)  # not cached
-    assert shown.get_size() == plain.get_size() == box
-    assert pixels(shown)[3::4] == pixels(plain)[3::4]  # same alpha mask
-    changed = [
-        (x, y)
-        for x in range(box[0])
-        for y in range(box[1])
-        if shown.get_at((x, y)) != plain.get_at((x, y))
-    ]
-    assert changed
-    assert all(sum(shown.get_at(p)[:3]) < sum(plain.get_at(p)[:3]) for p in changed)
-    center = (box[0] // 2, plain.get_bounding_rect().centery)
-    assert shown.get_at(center) == plain.get_at(center)  # the inside is untouched
-
-
-def test_outline_width_zero_returns_the_sprite_unchanged(assets, monkeypatch):
-    surface = square()
-    soft = pygame.Surface((4, 4), pygame.SRCALPHA)
-    soft.fill((200, 100, 50, 60))  # alpha 1..127: the soft edge of a scaled sprite
-    monkeypatch.setitem(sprites.recipes()["outline"], "width", 0)
-    for source in (surface, soft):
-        assert pixels(sprites.outline(source)) == pixels(source)
-
-
-@pytest.mark.parametrize("width", [-1, 1.0, 1.5, True, "1", None])
-def test_a_width_that_is_not_a_whole_number_is_rejected(assets, monkeypatch, width):
-    monkeypatch.setitem(sprites.recipes()["outline"], "width", width)
-    with pytest.raises(ValueError, match="outline width"):
-        sprites.outline_settings()
-
-
-@pytest.mark.parametrize("darken", [0, 1.5, True, "0.5"])
-def test_bad_darken_is_rejected(assets, monkeypatch, darken):
-    monkeypatch.setitem(sprites.recipes()["outline"], "darken", darken)
-    with pytest.raises(ValueError, match="outline darken"):
-        sprites.outline_settings()
-
-
-def test_reading_the_tallest_height_does_not_outline_every_sprite(assets):
-    sprites.tallest_world_height.cache_clear()
-    sprites.game_sprite.cache_clear()
-    sprites.tallest_world_height()
-    assert sprites.game_sprite.cache_info().currsize == 0
+    assert default_door_side(1, 1) == default_door_side(1, 1)
+    assert {default_door_side(r, c) for r in (1, 2) for c in (1, 2)} == set(DOOR_SIDES)
