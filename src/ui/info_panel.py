@@ -33,7 +33,6 @@ class InfoPanel:
             sprites.panel_sprite(
                 building.age,
                 building.level,
-                building.door_side,
                 tuple(image.rect.size),
                 building.is_booster,
             ),

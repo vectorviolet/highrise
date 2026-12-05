@@ -93,6 +93,9 @@ credits:
   sound: "Sound"
   music: "Music"
   fonts: "Fonts"
+  # One credits line is too wide for the panel, so it is two entries.
+  buildings_art_1: "Buildings and grass: VectorViolet,"
+  buildings_art_2: "own art made with OpenAI Codex (MIT)"
   built_with: "Built with"
 
 # The engine's F11 label and the browser's private-window notice (pygamine's ModeLabel and Notice).

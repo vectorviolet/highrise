@@ -1,7 +1,7 @@
 import logging
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from gameplay.buildings.sprites import DOOR_SIDES, default_door_side
+from gameplay.buildings.door_side import DOOR_SIDES, default_door_side
 from gameplay.tilemap import Tilemap
 from pygamine.util.localization import DEFAULT_LANGUAGE
 from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES

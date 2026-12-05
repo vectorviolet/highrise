@@ -6,43 +6,72 @@ from gameplay.buildings import sprites
 from gameplay.lit_city import CityLights
 
 
-def _windows_in_recipe(level: int) -> int:
-    kinds = sprites.recipes()["levels"][level - 1]["floors"]
-    return sum(
-        {"door_window": 1, "window": 1, "windows": 2}.get(kind, 0) for kind in kinds
-    )
-
-
 ALL = [
-    (age, level, side)
-    for age in sprites.recipes()["ages"]
+    (age, level)
+    for age in sprites.age_names()
     for level in range(1, sprites.level_count() + 1)
-    for side in sprites.DOOR_SIDES
 ]
 
 
-@pytest.mark.parametrize("age,level,side", ALL)
-def test_every_window_of_every_sprite_has_a_pane_mask_inside_the_sprite(
-    age, level, side
-):
-    masks = sprites.window_panes(age, level, side)
-    assert len(masks) == _windows_in_recipe(level)  # doors and gates are not windows
-    size = sprites.game_sprite(age, level, side).get_size()
-    sprite_mask = pygame.mask.from_surface(sprites.game_sprite(age, level, side), 127)
+@pytest.mark.parametrize("age,level", ALL)
+def test_every_window_mask_gives_panes_inside_the_sprite(age, level):
+    masks = sprites.window_panes(age, level)
+    size = sprites.game_sprite(age, level).get_size()
+    sprite_mask = pygame.mask.from_surface(sprites.game_sprite(age, level), 127)
     for mask in masks:
         assert mask.get_size() == size
-        assert mask.count() > 0
+        assert mask.count() >= sprites.WINDOW_MIN_AREA  # no stray specks
         # the pane is part of the building (an opaque pixel of the sprite)
         assert mask.overlap_area(sprite_mask, (0, 0)) == mask.count()
 
 
+def test_known_buildings_have_the_windows_their_art_has():
+    assert len(sprites.window_panes("wood", 11)) == 8
+    assert len(sprites.window_panes("glass", 11)) == 11
+    assert len(sprites.window_panes("modern", 7)) == 7
+    assert sprites.window_panes("wood", 1) == ()  # a door only
+    assert sprites.window_panes("brick", 1) == ()  # a 6 pixel speck is not a window
+
+
+def test_every_age_has_lit_windows_from_some_level_on():
+    for age in sprites.age_names():
+        assert any(sprites.window_panes(age, n) for n in range(1, 12)), age
+
+
 def test_a_booster_has_no_windows():
     for level in range(1, sprites.level_count(booster=True) + 1):
-        assert sprites.window_panes("rock", level, "left", True) == ()
+        assert sprites.window_panes("brick", level, True) == ()
+
+
+def test_the_panes_are_exactly_the_mask_pixels_of_the_windows():
+    mask_file = pygame.image.load(
+        "assets/images/buildings/wood/masks/11_mask.png"
+    ).convert()
+    glass = pygame.mask.from_threshold(
+        mask_file, (255, 255, 255, 255), (127, 127, 127, 255)
+    )
+    union = pygame.Mask(glass.get_size())
+    for mask in sprites.window_panes("wood", 11):
+        union.draw(mask, (0, 0))
+    # every glass pixel belongs to a window, except the specks that were dropped
+    assert union.count() <= glass.count()
+    assert glass.count() - union.count() < 3 * sprites.WINDOW_MIN_AREA
+
+
+def test_pieces_of_a_window_close_together_are_one_window(monkeypatch):
+    # Modern level 7: its windows have glass in several pieces, which join into 7 windows.
+    assert len(sprites.window_panes("modern", 7)) == 7
+    monkeypatch.setattr(sprites, "WINDOW_JOIN", 0)
+    sprites.window_panes.cache_clear()
+    try:
+        assert len(sprites.window_panes("modern", 7)) == 10  # one window per piece
+    finally:
+        monkeypatch.undo()
+        sprites.window_panes.cache_clear()
 
 
 def test_panes_are_ordered_left_to_right_and_do_not_overlap():
-    masks = sprites.window_panes("wood", 11, "left")
+    masks = sprites.window_panes("wood", 11)
     lefts = [mask.get_bounding_rects()[0].x for mask in masks]
     assert lefts == sorted(lefts)
     total = sum(mask.count() for mask in masks)
@@ -70,14 +99,16 @@ def test_pane_colors_are_stable_and_warm():
         assert red > green > blue
 
 
-def test_the_pool_moves_toward_the_side_with_the_windows():
-    # A door on the right leaves the window on the left face, and the other way around; two
-    # windows are centered.
-    right = lit_city.pool_shift(("rock", 2, "right", False))
-    left = lit_city.pool_shift(("rock", 2, "left", False))
-    assert right < 0 < left
-    assert abs(lit_city.pool_shift(("rock", 5, "left", False))) < abs(left)
-    assert lit_city.pool_shift(("rock", 1, "left", False)) == 0  # no window
+def test_the_pool_moves_toward_the_windows_and_not_without_any():
+    for age, level in ALL:
+        panes = sprites.window_panes(age, level)
+        shift = lit_city.pool_shift((age, level, False))
+        if not panes:
+            assert shift == 0, (age, level)
+            continue
+        width = sprites.game_sprite(age, level).get_width()
+        middle = sum(m.get_bounding_rects()[0].centerx for m in panes) / len(panes)
+        assert shift == pytest.approx((middle - width / 2) * lit_city.POOL_SHIFT)
 
 
 def test_falloff_is_one_in_the_middle_and_zero_at_the_radius():
@@ -96,13 +127,12 @@ def test_light_surface_is_brightest_in_the_middle():
 
 
 class _Building:
-    age = "rock"
-    door_side = "left"
+    age = "brick"
     is_booster = False
 
     def __init__(self, level: int, x: int, y: int) -> None:
         self.level = level
-        size = sprites.game_sprite("rock", level, "left").get_size()
+        size = sprites.game_sprite("brick", level).get_size()
         self.rect = pygame.Rect((x, y), size)
 
 
@@ -127,6 +157,6 @@ def test_serials_follow_the_order_buildings_are_first_seen_and_stay():
 
 
 def test_a_building_without_windows_draws_no_lit_panes():
-    door_only = _Building(1, 100, 100)
+    door_only = _Building(1, 100, 100)  # brick level 1: no window
     city = CityLights([door_only])
     assert city._windows_of(0, door_only) is None

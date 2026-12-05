@@ -29,15 +29,14 @@ def test_age_name_comes_from_the_ages_list(assets):
         assert make_building(age_number=age_number).age == name
 
 
-def test_size_follows_the_composed_sprite_and_the_foot_stays_put(assets):
-    # A one-floor sprite is 50x75 in the world; taller ones scale by the same factors.
+def test_size_follows_the_sprite_and_the_foot_stays_put(assets):
+    # The building is its sprite's size, and every level is taller than the one before.
     heights = [make_building(level=level).height for level in range(1, 12)]
-    assert make_building(level=1).size == (50, 75)
-    assert heights == sorted(heights)  # never shorter than the level before
-    assert heights[3] > heights[2]  # level 4 adds a floor
+    assert heights == sorted(heights) and len(set(heights)) == len(heights)
     for level in range(1, 12):
         b = make_building(level=level)
-        assert b.rect.width == 50
+        assert b.size == b.sprite.get_size()
+        assert b.rect.width == b.sprite.get_width()
         assert (
             b.rect.bottom == b.tile.rect.y + 52
         )  # the foot is 52 px below the tile top
@@ -121,3 +120,14 @@ def test_boosted_income_without_a_boost_is_the_amount(assets):
     b = make_building()
 
     assert [b.boosted_income(7, 1) for _ in range(3)] == [7, 7, 7]
+
+
+def test_a_building_made_on_a_hovered_tile_stands_where_it_would_on_a_resting_one(
+    assets,
+):
+    resting, hovered = Tile(2, 2), Tile(2, 2)
+    hovered.rect.y -= Tile.HOVER_SHIFT_Y  # the lift of the tile under the mouse
+    a = Building(5, 1, resting, door_side="left", on_payout=None)
+    b = Building(5, 1, hovered, door_side="left", on_payout=None)
+    assert b.unselected_position == a.unselected_position
+    assert b.selected_position == a.selected_position

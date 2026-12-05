@@ -88,6 +88,9 @@ credits:
   sound: "Ses"
   music: "Müzik"
   fonts: "Yazı tipleri"
+  # Bir yapımcı satırı panele sığmadığı için iki girdi.
+  buildings_art_1: "Binalar ve çimen: VectorViolet,"
+  buildings_art_2: "OpenAI Codex ile yapılan kendi çizimimiz (MIT)"
   built_with: "Kullanılan araçlar"
 
 # Motorun F11 etiketi ve tarayıcıdaki gizli pencere bildirimi (pygamine ModeLabel ve Notice).

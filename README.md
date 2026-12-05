@@ -86,7 +86,7 @@ browsers with a keyboard and mouse and stores progress in the browser.
 
 ## Credits
 
-Art, UI and sounds from [Kenney](https://www.kenney.nl/) — [Hexagon Buildings](https://www.kenney.nl/assets/hexagon-buildings) and [UI Pack](https://www.kenney.nl/assets/ui-pack) (CC0); the font is [Titillium Web](https://fonts.google.com/specimen/Titillium+Web) (SIL OFL 1.1). Music : Sakura Girl - Day Off (CC BY 3.0), link : [youtu.be/vAv9KtrU_5c](https://youtu.be/vAv9KtrU_5c). See [CREDITS.md](CREDITS.md) for every asset, font and library with its license; it also ships with the game.
+The buildings, boosters and board tile are generated with OpenAI Codex (image generation) and post-processed (MIT, like the code); UI and sounds are from [Kenney](https://www.kenney.nl/) — [UI Pack](https://www.kenney.nl/assets/ui-pack) and others (CC0); the font is [Titillium Web](https://fonts.google.com/specimen/Titillium+Web) (SIL OFL 1.1). Music : Sakura Girl - Day Off (CC BY 3.0), link : [youtu.be/vAv9KtrU_5c](https://youtu.be/vAv9KtrU_5c). See [CREDITS.md](CREDITS.md) for every asset, font and library with its license; it also ships with the game.
 
 ## Asset sources
 

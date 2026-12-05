@@ -1,4 +1,6 @@
 import pygame
+
+from gameplay.buildings import sprites
 import pytest
 
 from gameplay import day_night
@@ -89,18 +91,17 @@ def test_keys_step_the_time_and_switch_the_look():
 
 
 class _Box:
-    """A building as the lights see it: a level 5 rock building with two windows."""
+    """A building as the lights see it: a level 5 brick building."""
 
-    age = "rock"
+    age = "brick"
     level = 5
-    door_side = "left"
     is_booster = False
 
     def __init__(self, rect: pygame.Rect) -> None:
         self.rect = rect
 
 
-BOX = pygame.Rect(75, 40, 50, 94)
+BOX = pygame.Rect((75, 40), sprites.game_sprite("brick", 5).get_size())
 
 
 def _drawn(look: str, time: float, color: tuple[int, int, int]) -> pygame.Surface:

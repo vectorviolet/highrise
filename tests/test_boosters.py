@@ -53,15 +53,15 @@ ALL_NINE = {(r, c) for r in (1, 2, 3) for c in (1, 2, 3)}
         (0, (2, 2), {(1, 2), (3, 2), (2, 1), (2, 3)}),
         (0, (1, 1), {(1, 2), (2, 1)}),
         (0, (1, 2), {(1, 1), (1, 3), (2, 2)}),
-        # rock: the 4 diagonals
+        # brick: the 4 diagonals
         (1, (2, 2), {(1, 1), (1, 3), (3, 1), (3, 3)}),
         (1, (1, 1), {(2, 2)}),
         (1, (1, 2), {(2, 1), (2, 3)}),
-        # sand: all 8 surrounding tiles
+        # modern: all 8 surrounding tiles
         (2, (2, 2), ALL_NINE - {(2, 2)}),
         (2, (3, 3), {(2, 2), (2, 3), (3, 2)}),
         (2, (1, 2), {(1, 1), (1, 3), (2, 1), (2, 2), (2, 3)}),
-        # stone: its whole row and column
+        # glass: its whole row and column
         (3, (2, 2), {(2, 1), (2, 3), (1, 2), (3, 2)}),
         (3, (1, 1), {(1, 2), (1, 3), (2, 1), (3, 1)}),
     ],
@@ -74,7 +74,7 @@ def test_coverage_shapes_per_age_at_the_edges_and_corners(age, origin, expected)
     assert covered(buildings, booster, 3) == expected
 
 
-def test_stone_covers_its_whole_row_and_column_on_a_larger_board():
+def test_glass_covers_its_whole_row_and_column_on_a_larger_board():
     buildings, tilemap = make_grid(5)
     buildings.age_number = 3
     booster = place(buildings, tilemap, 2, 4, booster=True)
@@ -203,7 +203,7 @@ def test_next_age_changes_the_shape_and_so_the_income():
     assert buildings.income_multiplier(by_tile[(1, 2)]) > 1
     assert buildings.income_multiplier(by_tile[(1, 1)]) == 1
 
-    buildings.set_age(1)  # rock: diagonals
+    buildings.set_age(1)  # brick: diagonals
 
     by_tile = {(b.tile.row_number, b.tile.column_number): b for b in buildings}
     assert buildings.income_multiplier(by_tile[(1, 2)]) == 1
@@ -293,7 +293,7 @@ def test_next_age_converts_a_booster_to_the_new_age_and_keeps_its_level():
 
     (booster,) = buildings
     assert booster.is_booster
-    assert (booster.age, booster.level) == ("sand", 3)
+    assert (booster.age, booster.level) == ("modern", 3)
     assert booster.booster_multiplier == buildings.boosters.multiplier(3)
     assert booster.on_payout is None
 
@@ -315,7 +315,7 @@ def test_the_booster_price_follows_the_age():
 @pytest.mark.parametrize("age", AGES)
 def test_the_booster_look_grows_over_its_levels(age):
     heights = [
-        sprites.game_sprite(age, level, "left", True).get_height()
+        sprites.game_sprite(age, level, True).get_height()
         for level in range(1, sprites.level_count(booster=True) + 1)
     ]
 
@@ -325,190 +325,3 @@ def test_the_booster_look_grows_over_its_levels(age):
 
 def test_a_booster_has_as_many_looks_as_multipliers():
     assert sprites.level_count(booster=True) == BoosterConfig.load(AGES).max_level
-
-
-def test_the_ring_keeps_its_foot_on_the_same_line_as_a_full_floor():
-    ring = sprites.compose("wood", 1, "left", True)
-    house = sprites.compose("wood", 1, "left")
-
-    def lowest_opaque_row(surface) -> int:
-        return max(
-            y
-            for y in range(surface.get_height())
-            for x in range(surface.get_width())
-            if surface.get_at((x, y)).a > 0
-        )
-
-    # Both sprites end at their bottom edge: the ring's piece is 13 pixels shorter, not lower.
-    assert lowest_opaque_row(ring) == ring.get_height() - 1
-    assert lowest_opaque_row(house) == house.get_height() - 1
-
-
-# ── config ───────────────────────────────────────────────────────────────────
-
-
-def _config(**changes) -> dict:
-    data = {
-        "price": dict.fromkeys(AGES, 100),
-        "multipliers": [1.1, 1.2],
-        "shapes": dict.fromkeys(AGES, "around"),
-        "placed_highlight_ms": 1500,
-    }
-    data.update(changes)
-    return data
-
-
-def test_a_config_without_a_price_for_an_age_is_refused():
-    with pytest.raises(ValueError, match="price and shape"):
-        BoosterConfig.from_dict(_config(price={"wood": 1}), AGES, 2)
-
-
-def test_an_unknown_shape_is_refused():
-    with pytest.raises(ValueError, match="unknown shape"):
-        BoosterConfig.from_dict(_config(shapes=dict.fromkeys(AGES, "spiral")), AGES, 2)
-
-
-def test_a_multiplier_that_does_not_boost_is_refused():
-    with pytest.raises(ValueError, match="above 1"):
-        BoosterConfig.from_dict(_config(multipliers=[0.9]), AGES, 1)
-
-
-def test_more_multipliers_than_booster_looks_is_refused():
-    with pytest.raises(ValueError, match="6 multipliers.*5 booster levels"):
-        BoosterConfig.from_dict(_config(multipliers=[1.1] * 6), AGES, 5)
-
-
-def test_fewer_multipliers_than_booster_looks_is_refused():
-    with pytest.raises(ValueError, match="booster levels"):
-        BoosterConfig.from_dict(_config(), AGES, 5)
-
-
-def test_a_booster_level_outside_the_multipliers_fails_loudly():
-    config = BoosterConfig.load(AGES)
-
-    for level in (0, config.max_level + 1):
-        with pytest.raises(AssertionError):
-            config.multiplier(level)
-
-
-def test_a_booster_has_no_payout_timer(monkeypatch):
-    scheduled = []
-    monkeypatch.setattr(
-        Building, "invoke_repeating", lambda self, *a, **k: scheduled.append(self)
-    )
-    buildings, tilemap = make_grid(3)
-    buildings.on_payout = lambda _b, _amount: None
-
-    booster = place(buildings, tilemap, 1, 1, booster=True)
-    building = place(buildings, tilemap, 1, 2)
-
-    assert scheduled == [building]
-    assert booster not in scheduled
-
-
-def test_held_back_cents_are_carried_into_a_merged_building():
-    buildings, tilemap = make_grid(3)
-    first = place(buildings, tilemap, 1, 1)
-    second = place(buildings, tilemap, 1, 2)
-    first.income_fraction, second.income_fraction = 0.25, 0.5
-
-    buildings.move("left", tilemap, MAX_LEVEL)
-    buildings.finish_pending_merges()
-
-    (merged,) = buildings
-    assert merged.income_fraction == pytest.approx(0.75)
-
-
-def test_held_back_cents_survive_a_next_age():
-    buildings, tilemap = make_grid(3)
-    building = place(buildings, tilemap, 1, 1)
-    building.income_fraction = 0.4
-
-    buildings.set_age(1)
-
-    assert buildings[0].income_fraction == pytest.approx(0.4)
-
-
-def test_the_booster_list_follows_the_collection():
-    buildings, tilemap = make_grid(3)
-    booster = place(buildings, tilemap, 2, 2, booster=True)
-    beside = place(buildings, tilemap, 2, 3)
-    assert buildings.income_multiplier(beside) > 1
-
-    buildings.remove(booster)
-    assert buildings.income_multiplier(beside) == 1
-    buildings.append(booster)
-    assert buildings.income_multiplier(beside) > 1
-    buildings.set_age(1)  # replaces every building in place: the diagonal shape
-    assert buildings.income_multiplier(buildings[1]) == 1
-
-
-def test_a_price_that_is_not_a_positive_integer_is_refused():
-    for bad in (0, -5, 2.5, "100", True, None):
-        price = {**dict.fromkeys(AGES, 100), "wood": bad}
-        with pytest.raises(ValueError, match="positive integer"):
-            BoosterConfig.from_dict(_config(price=price), AGES, 2)
-
-
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "1.5", None, True, 1])
-def test_a_multiplier_that_is_not_a_finite_number_above_1_is_refused(bad):
-    with pytest.raises(ValueError, match="finite numbers above 1"):
-        BoosterConfig.from_dict(_config(multipliers=[1.1, bad]), AGES, 2)
-
-
-def test_the_placed_highlight_time_must_be_a_whole_number_of_ms():
-    for bad in (-1, 1.5, "1500", None):
-        with pytest.raises(ValueError, match="placed_highlight_ms"):
-            BoosterConfig.from_dict(_config(placed_highlight_ms=bad), AGES, 2)
-
-
-def _merge_pair(buildings, tilemap, row, level, fractions):
-    """Two buildings of `level` in `row` with held-back cents, merged by a slide to the left."""
-    first = place(buildings, tilemap, row, 1, level=level)
-    second = place(buildings, tilemap, row, 2, level=level)
-    first.income_fraction, second.income_fraction = fractions
-    buildings.move("left", tilemap, MAX_LEVEL)
-    buildings.finish_pending_merges()
-    return next(b for b in buildings if b.tile.row_number == row)
-
-
-def test_a_merge_pays_the_whole_dollar_of_two_fractions_and_keeps_the_cents():
-    buildings, tilemap = make_grid(3)
-    paid = []
-    buildings.on_carried_income = lambda b, amount: paid.append((b, amount))
-
-    merged = _merge_pair(buildings, tilemap, 1, 1, (0.6, 0.6))
-
-    assert paid == [(merged, 1)]
-    assert merged.income_fraction == pytest.approx(0.2)
-
-
-def test_a_merge_below_a_dollar_pays_nothing():
-    buildings, tilemap = make_grid(3)
-    paid = []
-    buildings.on_carried_income = lambda b, amount: paid.append(amount)
-
-    merged = _merge_pair(buildings, tilemap, 1, 1, (0.25, 0.5))
-
-    assert paid == []
-    assert merged.income_fraction == pytest.approx(0.75)
-
-
-def test_consecutive_merges_keep_every_cent_and_stay_below_a_dollar():
-    buildings, tilemap = make_grid(3)
-    paid = []
-    buildings.on_carried_income = lambda b, amount: paid.append(amount)
-    cents_in = 0.0
-
-    # Level 1 + 1 -> 2 in row 1 and row 2; then the two level 2 buildings merge in column 1.
-    first = _merge_pair(buildings, tilemap, 1, 1, (0.6, 0.6))
-    second = _merge_pair(buildings, tilemap, 2, 1, (0.7, 0.7))
-    cents_in = 0.6 + 0.6 + 0.7 + 0.7
-    assert first.income_fraction < 1 and second.income_fraction < 1
-    buildings.move("up", tilemap, MAX_LEVEL)
-    buildings.finish_pending_merges()
-
-    (survivor,) = [b for b in buildings if b.level == 3]
-    assert survivor.income_fraction < 1
-    assert sum(paid) + survivor.income_fraction == pytest.approx(cents_in)
-    assert sum(paid) == 2

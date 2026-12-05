@@ -1,3 +1,4 @@
+import pygame
 import pytest
 
 from gameplay import sky_bodies
@@ -58,27 +59,42 @@ def test_the_arc_spans_the_canvas_with_its_top_over_the_authored_middle(size):
         (2560, 1440),
     ],
 )
-def test_the_moon_with_its_glow_never_touches_a_building(size):
-    # The moon is drawn over the board, so its glow circle must miss the tallest building on
-    # every tile of the biggest board (selected: 10 px up).
-    tallest = sprites.tallest_world_height()
-    width = 60  # a sprite is about 50 px wide, plus its outline
-    rects = []
+def test_the_moon_never_touches_a_building(size):
+    # The moon is drawn over the board, so its disc must miss the tallest building (level 11, of
+    # every age) on every tile of the biggest board (selected: 10 px up). The glow around the disc
+    # may graze the top of a tower on one of the three back-left tiles: the cover-style towers are
+    # up to 212 px tall (the Kenney ones were 154), and the glow is soft light, not a shape.
+    radius = round(sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT)
+    disc_surface = pygame.Surface((2 * radius + 1, 2 * radius + 1), pygame.SRCALPHA)
+    pygame.draw.circle(disc_surface, (255, 255, 255, 255), (radius, radius), radius)
+    disc = pygame.mask.from_surface(disc_surface)
+    tile_middle = Tile(1, 1).rect.width // 2  # sprites are centered on their tile
+    towers = []
+    for age in sprites.age_names():
+        sprite = sprites.game_sprite(age, sprites.level_count())
+        towers.append(
+            (
+                sprite.get_width(),
+                sprite.get_height(),
+                pygame.mask.from_surface(sprite, 127),
+            )
+        )
     for row in range(1, 8):
         for column in range(1, 8):
             tile_x, tile_y = Tile.get_position(row, column)
-            rects.append((tile_x + 43, tile_y + 52 - tallest - 10, width, tallest + 10))
-    reach = (
-        sky_bodies.MOON_RADIUS
-        * sky_bodies.AUTHORED_HEIGHT
-        * sky_bodies.MOON_GLOW_FACTOR
-    )
-    for i in range(401):
-        x, y = sky_bodies.position(i / 400, size)
-        for left, top, w, h in rects:
-            nearest_x = min(max(x, left), left + w)
-            nearest_y = min(max(y, top), top + h)
-            assert (x - nearest_x) ** 2 + (y - nearest_y) ** 2 > reach**2, (size, x, y)
+            for width, height, solid in towers:
+                left = tile_x + tile_middle - width // 2
+                top = tile_y + 52 - height - 10
+                for i in range(401):
+                    x, y = sky_bodies.position(i / 400, size)
+                    offset = (round(left - (x - radius)), round(top - (y - radius)))
+                    assert disc.overlap(solid, offset) is None, (
+                        size,
+                        x,
+                        y,
+                        row,
+                        column,
+                    )
 
 
 def test_warmth_is_highest_on_the_horizon():

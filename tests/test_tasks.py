@@ -29,11 +29,11 @@ def make_tasks(buildings: Buildings, wood_tasks: list[dict]) -> AgeTasks:
         "next_age_cost_factor": 500,
         "ages": {
             "wood": wood_tasks,
-            "rock": [
+            "brick": [
                 {"type": "building_level", "target": 2},
                 {"type": "building_level", "target": 3},
             ],
-            "sand": [
+            "modern": [
                 {"type": "building_level", "target": 2},
                 {"type": "building_level", "target": 3},
             ],
@@ -365,7 +365,7 @@ def test_a_task_without_a_target_is_a_value_error_naming_it():
 
 
 def test_an_age_missing_from_the_file_is_a_value_error_naming_it():
-    with pytest.raises(ValueError, match="'rock'"):
+    with pytest.raises(ValueError, match="'brick'"):
         TasksConfig.from_dict(
             _data(ages={"wood": [LEVEL_3, INCOME_20]}), AGES, MAX_LEVEL, MAX_TILES
         )

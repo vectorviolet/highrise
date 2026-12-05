@@ -4,7 +4,7 @@ Two parts, both only for buildings (not boosters):
 - warm light on the ground around every building's base: a soft isometric ellipse in the light
   map (drawn at a quarter of the resolution), kept to the board's tiles, and not over any
   building's body, so the sky and the walls get none;
-- lit window panes: the pane pixels of the building's window pieces (`sprites.window_panes`),
+- lit window panes: the windows of the building's window mask (`sprites.window_panes`),
   drawn after the tint so they are bright. About one pane in five is dark, picked from a seed per
   building so it never flickers. A window a building in front covers stays covered.
 
@@ -47,13 +47,10 @@ class LitBuilding(Protocol):
     def level(self) -> int: ...
 
     @property
-    def door_side(self) -> str: ...
-
-    @property
     def is_booster(self) -> bool: ...
 
 
-Key = tuple[str, int, str, bool]
+Key = tuple[str, int, bool]
 
 
 def falloff(distance: float, radius: float) -> float:
@@ -99,7 +96,7 @@ def pane_color(seed: int, index: int) -> tuple[int, int, int]:
 
 
 def key_of(building: LitBuilding) -> Key:
-    return (building.age, building.level, building.door_side, building.is_booster)
+    return (building.age, building.level, building.is_booster)
 
 
 @cache

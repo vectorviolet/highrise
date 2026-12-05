@@ -4,12 +4,13 @@ from typing import Callable, SupportsIndex
 
 from pygame import Vector2
 from gameplay.buildings import sprites
+from gameplay.buildings.door_side import DOOR_SIDES, random_door_side
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.tiles.tile import Tile
 from pygamine import StateObject
 from pygamine import Rigidbody2D
 
-AGES = ["wood", "rock", "sand", "stone"]
+AGES = list(sprites.age_names())
 
 
 @dataclass
@@ -31,8 +32,18 @@ def _axis_arrived(velocity: float, position: float, target: float) -> bool:
     )
 
 
-def _column(building: "Building") -> int:
-    return building.tile.column_number
+def _on_screen(building: "Building") -> tuple[int, int]:
+    """Where the building is drawn right now (a sliding one is between its tiles): lower on the
+    screen is in front, then further right."""
+    return building.rect.bottom, building.rect.x
+
+
+def _depth(building: "Building") -> tuple[int, int]:
+    """Where the building's tile is on the screen: lower tiles are in front and are drawn later,
+    left to right within a row of the screen."""
+    # unselected_rect: the hover lift of a selected tile must not reorder the buildings.
+    rect = building.tile.unselected_rect
+    return rect.y, rect.x
 
 
 class Building(StateObject):
@@ -108,15 +119,17 @@ class Building(StateObject):
         return self.require_component(Rigidbody2D)
 
     def __set_size(self) -> None:
-        # Cached per (age, level, door side): nothing is composed per frame.
-        self.sprite = sprites.game_sprite(
-            self.age, self.level, self.door_side, self.is_booster
-        )
+        # Cached per (age, level, booster); the door side doesn't change the picture.
+        self.sprite = sprites.game_sprite(self.age, self.level, self.is_booster)
         self.size = self.width, self.height = self.sprite.get_size()
 
     def set_position_from_tile(self, tile: Tile) -> None:
-        # The foot stays 52 px below the tile's top whatever the height, so taller sprites grow up.
-        x, y = tile.rect.x + 43, tile.rect.y + 52 - self.height
+        # The foot stays 52 px below the tile's top whatever the height, so taller sprites grow up;
+        # the sprite is centered on the tile.
+        # (the tile's resting rect: a hovered tile is lifted, a building made on it is not)
+        rect = tile.unselected_rect
+        x = rect.x + rect.width // 2 - self.width // 2
+        y = rect.y + 52 - self.height
         self.unselected_position = Vector2(x, y)
         self.selected_position = Vector2(x, y - 10)
 
@@ -134,6 +147,16 @@ class Building(StateObject):
     def merge_into(self, target: "Building") -> None:
         self.merge_target = target
         self.should_destroy = True
+
+    def is_over(self, position) -> bool:
+        """Whether `position` (window pixels) is on an opaque pixel of the sprite as drawn."""
+        x, y = int(position[0] - self.rect.x), int(position[1] - self.rect.y)
+        mask = sprites.solid_mask(self.age, self.level, self.is_booster)
+        return (
+            0 <= x < mask.get_size()[0]
+            and 0 <= y < mask.get_size()[1]
+            and bool(mask.get_at((x, y)))
+        )
 
     def has_arrived(self) -> bool:
         target = self.target_position
@@ -167,6 +190,7 @@ class Buildings(list[Building]):
         self.on_carried_income = on_carried_income
         self.boosters = boosters
         self._booster_list: list[Building] | None = None
+        self._was_moving = False
 
     def create(
         self,
@@ -180,15 +204,15 @@ class Buildings(list[Building]):
     ) -> Building:
         """Construct a building with the collection's payout callback, without adding it.
 
-        `door_side=None` means a new building: it gets a random side. Pass the side of an
-        existing building to keep it. A `booster` earns nothing (no payout callback) and
-        carries its level's multiplier."""
+        `door_side=None` means a new building: it gets a random side (only saved, see
+        gameplay/buildings/door_side.py). Pass the side of an existing building to keep it. A
+        `booster` earns nothing (no payout callback) and carries its level's multiplier."""
         age = self.age_number if age_number is None else age_number
         if door_side is not None:
             side = door_side
         else:
-            # A booster has no door: its sprite ignores the side, so it gets a fixed one.
-            side = sprites.DOOR_SIDES[0] if booster else sprites.random_door_side()
+            # A booster has no door, so it gets a fixed side.
+            side = DOOR_SIDES[0] if booster else random_door_side()
         return Building(
             level,
             age,
@@ -219,8 +243,10 @@ class Buildings(list[Building]):
         """Moving, or an arrived merge is still waiting for its next-frame finish."""
         return self.is_moving() or any(b.should_destroy for b in self)
 
-    def sort_by_column(self) -> None:
-        self.sort(key=_column)
+    def sort_by_depth(self) -> None:
+        """Back to front by screen position (tile y, then x), the order `draw` needs now that
+        sprites are wider than a tile's gap and overlap their neighbors."""
+        self.sort(key=_depth)
 
     def get_build_cost(self) -> int:
         return (self.age_number + 1) * 100
@@ -312,7 +338,7 @@ class Buildings(list[Building]):
         for building in merges:
             self._finish_merge(building)
         if merges:
-            self.sort_by_column()
+            self.sort_by_depth()
 
     @staticmethod
     def _snap_idle(building: Building) -> None:
@@ -353,6 +379,15 @@ class Buildings(list[Building]):
         for building in self:
             building.update()
         self.control_moving()
+        # While something slides, the draw order follows where each building is now (a sliding
+        # one passes in front of or behind its neighbors); once everything has landed it goes
+        # back to the tile order. Only frames with motion (and the one after) sort.
+        moving = self.is_moving()
+        if moving:
+            self.sort(key=_on_screen)
+        elif self._was_moving:
+            self.sort_by_depth()
+        self._was_moving = moving
 
     def draw(self, surface) -> None:
         for building in self:
@@ -364,7 +399,7 @@ class Buildings(list[Building]):
         axis = self._axis_for(rotation, tilemap)
         for line in range(axis.line_count):
             self._resolve_line(line, axis, max_level)
-        self.sort_by_column()
+        self.sort_by_depth()
 
     @staticmethod
     def _axis_for(rotation: str, tilemap) -> _MoveAxis:

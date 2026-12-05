@@ -309,7 +309,7 @@ def test_changing_the_age_keeps_every_door_side(assets):
     buildings.set_age(2)
 
     assert [b.door_side for b in buildings] == ["right", "left"]
-    assert [b.age for b in buildings] == ["sand", "sand"]
+    assert [b.age for b in buildings] == ["modern", "modern"]
 
 
 def test_the_top_level_is_eleven_two_tens_merge_and_two_elevens_do_not(assets):
@@ -323,3 +323,70 @@ def test_the_top_level_is_eleven_two_tens_merge_and_two_elevens_do_not(assets):
     buildings.finish_pending_merges()
 
     assert sorted(b.level for b in buildings) == [11, 11, 11]
+
+
+def test_buildings_are_drawn_back_to_front_whatever_order_they_were_added(assets):
+    # The wide sprites overlap the building on the neighboring tile of the same column: the one
+    # on the tile higher on the screen (row 1) is behind and must be drawn first.
+    for first_row in (1, 2):
+        buildings, tilemap = make_grid(assets)
+        rows = (first_row, 3 - first_row)
+        for row in rows:
+            place(buildings, tilemap, level=1, row=row, col=1)
+
+        buildings.sort_by_depth()
+
+        assert [b.tile.row_number for b in buildings] == [1, 2], rows
+
+
+def test_depth_order_ignores_the_hover_lift_of_a_tile(assets):
+    buildings, tilemap = make_grid(assets)
+    front = place(buildings, tilemap, level=1, row=2, col=1)
+    back = place(buildings, tilemap, level=1, row=1, col=1)
+    tilemap[1][
+        0
+    ].rect.y -= 100  # a lifted tile (hover) must not jump ahead of the one behind
+
+    buildings.sort_by_depth()
+
+    assert list(buildings) == [back, front]
+
+
+def test_a_move_leaves_the_buildings_back_to_front(assets):
+    buildings, tilemap = make_grid(assets)
+    place(buildings, tilemap, level=1, row=3, col=1)
+    place(buildings, tilemap, level=2, row=1, col=2)
+    place(buildings, tilemap, level=3, row=2, col=3)
+
+    buildings.move("left", tilemap, MAX_LEVEL)
+
+    keys = [(b.tile.unselected_rect.y, b.tile.unselected_rect.x) for b in buildings]
+    assert keys == sorted(keys)
+
+
+def test_a_building_sliding_toward_the_back_stays_in_front_until_it_passes(assets):
+    # Column 1 slides up from row 3 to row 1, past the height of the tile (1, 2): by destination the mover is
+    # behind the neighbor at once, but on screen it is still in front until it has passed it.
+    buildings, tilemap = make_grid(assets)
+    neighbor = place(buildings, tilemap, level=2, row=1, col=2)
+    mover = place(buildings, tilemap, level=2, row=3, col=1)
+    buildings.sort_by_depth()
+    assert buildings.index(mover) > buildings.index(neighbor)
+
+    buildings.move("up", tilemap, MAX_LEVEL)
+    assert buildings.is_moving()
+    assert mover.tile.row_number == 1
+
+    seen_in_front = False
+    for _ in range(400):
+        buildings.update()
+        if not buildings.is_moving():
+            break
+        if mover.rect.bottom > neighbor.rect.bottom:
+            assert buildings.index(mover) > buildings.index(neighbor)
+            seen_in_front = True
+        else:
+            assert buildings.index(mover) < buildings.index(neighbor)
+    assert not buildings.is_moving()
+    assert seen_in_front  # it was in front for the first part of the slide
+    assert list(buildings) == [mover, neighbor]  # landed: the tile order again

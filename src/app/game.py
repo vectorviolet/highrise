@@ -714,7 +714,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
 
     def _highlighted_booster(self) -> Building | None:
         """The booster whose covered tiles light up: the one the open info panel shows, else
-        (no panel open) the one under the mouse, on the booster's sprite or its tile, else
+        (no panel open) the one under the mouse, on the booster's sprite (the front-most sprite under it) or its tile, else
         the one BOOST just placed while its short highlight lasts."""
         shown = self.info_panel.building
         if self.info_panel.is_active:
@@ -722,10 +722,13 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if self.panel_manager.current_panel != "game":
             return None
         position = self.mouse.position
+        # The sprite in front wins: walk front to back and stop at the first opaque pixel under
+        # the mouse; a booster lights its tiles only if that sprite is a booster.
+        for building in reversed(self.buildings):
+            if building.is_over(position):
+                return building if building.is_booster else None
         for booster in self.buildings.boosters_on_board():
-            if booster.rect.collidepoint(position) or booster.tile.is_mouse_over(
-                position
-            ):
+            if booster.tile.is_mouse_over(position):
                 return booster
         if pygame.time.get_ticks() < self._placed_until:
             return self._placed_booster  # just placed with BOOST: lit for a moment
@@ -877,7 +880,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             income_fraction=income_fraction,
         )
         self.buildings.append(new_building)
-        self.buildings.sort_by_column()
+        self.buildings.sort_by_depth()
 
         # Buildings are also added while a save loads, before the game panel exists.
         if (

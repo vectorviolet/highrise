@@ -34,12 +34,6 @@ packs:
     url: https://kenney.nl/assets/game-icons
     license: CC0-1.0
     used_for: "info, plus and minus icons"
-  kenney-hexagon-buildings:
-    name: "Hexagon Buildings"
-    author: Kenney
-    url: https://kenney.nl/assets/hexagon-buildings
-    license: CC0-1.0
-    used_for: "buildings"
   kenney-impact-sounds:
     name: "Impact Sounds"
     author: Kenney
@@ -52,12 +46,6 @@ packs:
     url: https://kenney.nl/assets/interface-sounds
     license: CC0-1.0
     used_for: "NEXT AGE sound"
-  kenney-isometric-landscape:
-    name: "Isometric Landscape"
-    author: Kenney
-    url: https://kenney.nl/assets/isometric-tiles-landscape
-    license: CC0-1.0
-    used_for: "ground tile"
   kenney-sci-fi-sounds:
     name: "Sci-Fi Sounds"
     author: Kenney
@@ -79,174 +67,334 @@ packs:
     license_check: "The track's SoundCloud page (the url above) lists its license as CC BY 3.0; the owner verified this on 2026-11-04. The file itself comes from the artist's free Hypeddit download, https://hypeddit.com/sakuragirl/dayoff."
 
 files:
-  "images/buildings/redRoofPointy.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/redRoofPointy.png"
-  "images/buildings/redRoofShort.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/redRoofShort.png"
-  "images/buildings/redRoofStraight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/redRoofStraight.png"
-  "images/buildings/redRoofTall.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/redRoofTall.png"
-  "images/buildings/rockDoorLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockDoorLeft.png"
-  "images/buildings/rockDoorRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockDoorRight.png"
-  "images/buildings/rockDoorWindow.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockDoorWindow.png"
-  "images/buildings/rockDoorWindowMirror.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockDoorWindowMirror.png"
-  "images/buildings/rockGateLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockGateLeft.png"
-  "images/buildings/rockGateRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockGateRight.png"
-  "images/buildings/rockRing.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockRing.png"
-  "images/buildings/rockWindowLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockWindowLeft.png"
-  "images/buildings/rockWindowRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockWindowRight.png"
-  "images/buildings/rockWindows.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/rockWindows.png"
-  "images/buildings/sandDoorLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandDoorLeft.png"
-  "images/buildings/sandDoorRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandDoorRight.png"
-  "images/buildings/sandDoorWindow.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandDoorWindow.png"
-  "images/buildings/sandDoorWindowMirror.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandDoorWindowMirror.png"
-  "images/buildings/sandGateLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandGateLeft.png"
-  "images/buildings/sandGateRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandGateRight.png"
-  "images/buildings/sandRing.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandRing.png"
-  "images/buildings/sandRoofPointy.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandRoofPointy.png"
-  "images/buildings/sandRoofShort.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandRoofShort.png"
-  "images/buildings/sandRoofStraight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandRoofStraight.png"
-  "images/buildings/sandRoofTall.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandRoofTall.png"
-  "images/buildings/sandWindowLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandWindowLeft.png"
-  "images/buildings/sandWindowRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandWindowRight.png"
-  "images/buildings/sandWindows.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/sandWindows.png"
-  "images/buildings/stoneDoorLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneDoorLeft.png"
-  "images/buildings/stoneDoorRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneDoorRight.png"
-  "images/buildings/stoneDoorWindow.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneDoorWindow.png"
-  "images/buildings/stoneDoorWindowMirror.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneDoorWindowMirror.png"
-  "images/buildings/stoneGateLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneGateLeft.png"
-  "images/buildings/stoneGateRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneGateRight.png"
-  "images/buildings/stoneRing.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneRing.png"
-  "images/buildings/stoneRoofPointy.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneRoofPointy.png"
-  "images/buildings/stoneRoofShort.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneRoofShort.png"
-  "images/buildings/stoneRoofStraight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneRoofStraight.png"
-  "images/buildings/stoneRoofTall.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneRoofTall.png"
-  "images/buildings/stoneWindowLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneWindowLeft.png"
-  "images/buildings/stoneWindowRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneWindowRight.png"
-  "images/buildings/stoneWindows.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/stoneWindows.png"
-  "images/buildings/woodDoorLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodDoorLeft.png"
-  "images/buildings/woodDoorRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodDoorRight.png"
-  "images/buildings/woodDoorWindow.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodDoorWindow.png"
-  "images/buildings/woodDoorWindowMirror.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodDoorWindowMirror.png"
-  "images/buildings/woodGateLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodGateLeft.png"
-  "images/buildings/woodGateRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodGateRight.png"
-  "images/buildings/woodRing.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodRing.png"
-  "images/buildings/woodRoofPointy.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodRoofPointy.png"
-  "images/buildings/woodRoofShort.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodRoofShort.png"
-  "images/buildings/woodRoofStraight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodRoofStraight.png"
-  "images/buildings/woodRoofTall.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodRoofTall.png"
-  "images/buildings/woodWindowLeft.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodWindowLeft.png"
-  "images/buildings/woodWindowRight.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodWindowRight.png"
-  "images/buildings/woodWindows.png":
-    source: kenney-hexagon-buildings
-    original: "Tiles/woodWindows.png"
+  # The building and booster sprites and their window masks (assets/images/buildings/<age>/, layout in
+  # config/buildings.yaml): the cover-style art of issue #124, AI-generated with OpenAI Codex (image
+  # generation) and post-processed to the game size (the 4x masters stay in the owner's asset library);
+  # the owner approved shipping it. MIT, like the code.
+  "images/buildings/brick/01.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/02.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/03.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/04.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/05.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/06.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/07.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/08.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/09.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/10.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/11.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/booster1.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/booster2.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/booster3.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/booster4.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/booster5.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/01_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/02_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/03_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/04_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/05_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/06_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/07_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/08_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/09_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/10_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/brick/masks/11_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/01.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/02.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/03.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/04.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/05.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/06.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/07.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/08.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/09.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/10.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/11.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/booster1.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/booster2.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/booster3.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/booster4.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/booster5.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/01_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/02_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/03_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/04_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/05_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/06_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/07_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/08_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/09_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/10_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/glass/masks/11_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/01.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/02.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/03.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/04.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/05.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/06.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/07.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/08.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/09.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/10.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/11.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/booster1.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/booster2.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/booster3.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/booster4.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/booster5.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/01_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/02_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/03_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/04_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/05_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/06_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/07_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/08_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/09_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/10_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/modern/masks/11_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/01.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/02.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/03.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/04.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/05.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/06.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/07.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/08.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/09.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/10.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/11.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/booster1.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/booster2.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/booster3.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/booster4.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/booster5.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/01_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/02_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/03_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/04_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/05_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/06_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/07_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/08_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/09_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/10_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+  "images/buildings/wood/masks/11_mask.png":
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
   "fonts/TitilliumWeb-Black.ttf":
     source: font-titillium-web
     original: "ofl/titilliumweb/TitilliumWeb-Black.ttf"
@@ -2896,8 +3044,9 @@ files:
     generated_with: "OpenAI Codex (image generation)"
     note: "the game icon's plate-less 64 px size, used as the window icon. AI-generated by the owner with OpenAI Codex (image generation) from a text prompt, post-processed (cutout, small sizes) with a NumPy script; owner-generated, the owner approved shipping it. MIT, like the code"
   "images/tile.png":
-    source: kenney-isometric-landscape
-    original: "PNG/landscapeTiles_067.png"
+    source: own
+    generated_with: "OpenAI Codex (image generation)"
+    note: "the summer grass board tile of the cover-style art (issue #124). AI-generated with OpenAI Codex (image generation), post-processed to the game size; the owner approved shipping it. MIT, like the code"
   "sounds/bg.ogg":
     source: music-sakura-girl-day-off
     original: "Sakura Girl - Day Off.mp3"

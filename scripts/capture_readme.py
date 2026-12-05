@@ -6,7 +6,7 @@ Run from the repo root:
 
 Writes docs/preview.gif and docs/screenshots/01_main_menu.png, 02_build_mode.png and
 03_inspection.png (the README's), and the extra candidates into --candidates (default
-docs/devlog/img/screenshots-2026-11/). Needs Pillow (the `dev` group has it).
+docs/devlog/img/screenshots-2026-12/). Needs Pillow (the `dev` group has it).
 
 The game runs headless (dummy SDL drivers) and is driven by calling its own methods, the way
 the key presses and clicks would. Nothing here touches a real save: every Database opens in a
@@ -208,11 +208,9 @@ def resized(image: Image.Image, width: int) -> Image.Image:
 
 def save_png(image: Image.Image, path: Path, width: int = MAX_WIDTH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Flat pixel art: one 256-color palette (no dithering) is a third of the size of RGB.
-    indexed = resized(image, width).quantize(
-        colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
-    )
-    indexed.save(path, optimize=True)
+    # Full color (RGB): the painted art has gradients that a 256-color palette bands. Only the
+    # GIF (save_gif) needs a palette.
+    resized(image, width).convert("RGB").save(path, optimize=True)
     print(f"Captured {path}")
 
 
@@ -250,7 +248,7 @@ def save_gif(frames: list[Image.Image], path: Path, width: int = GIF_WIDTH) -> N
 
 # -- the scenes ----------------------------------------------------------------------
 
-# Door sides for the staged buildings, so no two neighbors look the same by accident.
+# Door sides for the staged buildings (only saved now: they do not change how a building looks).
 L, R = "left", "right"
 
 
@@ -350,7 +348,7 @@ def expand_before_after(studio: Studio) -> tuple[Image.Image, Image.Image]:
 
 
 def later_age(studio: Studio) -> Image.Image:
-    """The sand age (age 3) with buildings up to level 8."""
+    """The modern age (age 3) with buildings up to level 8."""
     studio.new_game(money=9800, size=5, age=2)
     for level, row, col, door in (
         (8, 3, 3, L),
@@ -437,7 +435,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--candidates",
         type=Path,
-        default=ROOT / "docs" / "devlog" / "img" / "screenshots-2026-11",
+        default=ROOT / "docs" / "devlog" / "img" / "screenshots-2026-12",
     )
     return parser.parse_args()
 
@@ -473,7 +471,9 @@ def capture_all(args: argparse.Namespace) -> None:
         before, after = expand_before_after(studio)
         save_png(before, extra / "expand-before.png", DEVLOG_WIDTH)
         save_png(after, extra / "expand-after.png", DEVLOG_WIDTH)
-        save_png(later_age(studio), extra / "later-age-sand.png", DEVLOG_WIDTH)
+        save_png(
+            later_age(studio), extra / "later-age-modern.png"
+        )  # the store's, full size
         save_png(
             next_age_checklist(studio), extra / "next-age-checklist.png", DEVLOG_WIDTH
         )
