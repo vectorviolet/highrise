@@ -32,6 +32,12 @@ def _axis_arrived(velocity: float, position: float, target: float) -> bool:
     )
 
 
+def _on_screen(building: "Building") -> tuple[int, int]:
+    """Where the building is drawn right now (a sliding one is between its tiles): lower on the
+    screen is in front, then further right."""
+    return building.rect.bottom, building.rect.x
+
+
 def _depth(building: "Building") -> tuple[int, int]:
     """Where the building's tile is on the screen: lower tiles are in front and are drawn later,
     left to right within a row of the screen."""
@@ -120,8 +126,10 @@ class Building(StateObject):
     def set_position_from_tile(self, tile: Tile) -> None:
         # The foot stays 52 px below the tile's top whatever the height, so taller sprites grow up;
         # the sprite is centered on the tile.
-        x = tile.rect.x + tile.rect.width // 2 - self.width // 2
-        y = tile.rect.y + 52 - self.height
+        # (the tile's resting rect: a hovered tile is lifted, a building made on it is not)
+        rect = tile.unselected_rect
+        x = rect.x + rect.width // 2 - self.width // 2
+        y = rect.y + 52 - self.height
         self.unselected_position = Vector2(x, y)
         self.selected_position = Vector2(x, y - 10)
 
@@ -139,6 +147,16 @@ class Building(StateObject):
     def merge_into(self, target: "Building") -> None:
         self.merge_target = target
         self.should_destroy = True
+
+    def is_over(self, position) -> bool:
+        """Whether `position` (window pixels) is on an opaque pixel of the sprite as drawn."""
+        x, y = int(position[0] - self.rect.x), int(position[1] - self.rect.y)
+        mask = sprites.solid_mask(self.age, self.level, self.is_booster)
+        return (
+            0 <= x < mask.get_size()[0]
+            and 0 <= y < mask.get_size()[1]
+            and bool(mask.get_at((x, y)))
+        )
 
     def has_arrived(self) -> bool:
         target = self.target_position
@@ -172,6 +190,7 @@ class Buildings(list[Building]):
         self.on_carried_income = on_carried_income
         self.boosters = boosters
         self._booster_list: list[Building] | None = None
+        self._was_moving = False
 
     def create(
         self,
@@ -360,6 +379,15 @@ class Buildings(list[Building]):
         for building in self:
             building.update()
         self.control_moving()
+        # While something slides, the draw order follows where each building is now (a sliding
+        # one passes in front of or behind its neighbors); once everything has landed it goes
+        # back to the tile order. Only frames with motion (and the one after) sort.
+        moving = self.is_moving()
+        if moving:
+            self.sort(key=_on_screen)
+        elif self._was_moving:
+            self.sort_by_depth()
+        self._was_moving = moving
 
     def draw(self, surface) -> None:
         for building in self:

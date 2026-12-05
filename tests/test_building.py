@@ -120,3 +120,14 @@ def test_boosted_income_without_a_boost_is_the_amount(assets):
     b = make_building()
 
     assert [b.boosted_income(7, 1) for _ in range(3)] == [7, 7, 7]
+
+
+def test_a_building_made_on_a_hovered_tile_stands_where_it_would_on_a_resting_one(
+    assets,
+):
+    resting, hovered = Tile(2, 2), Tile(2, 2)
+    hovered.rect.y -= Tile.HOVER_SHIFT_Y  # the lift of the tile under the mouse
+    a = Building(5, 1, resting, door_side="left", on_payout=None)
+    b = Building(5, 1, hovered, door_side="left", on_payout=None)
+    assert b.unselected_position == a.unselected_position
+    assert b.selected_position == a.selected_position

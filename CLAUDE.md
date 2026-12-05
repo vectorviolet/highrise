@@ -106,7 +106,7 @@ tile (`tile.rect.centerx - width // 2`), its foot 52 px below the tile's top (ta
 and lifts 10 px when selected. The door side (`gameplay/buildings/door_side.py`) no longer changes how
 a building looks: it is still picked, kept by merges and age changes and saved (the `buildings.door_side`
 column and the `door_side` key of the browser save), so no save migration was needed. The info panel
-shows the board's sprite at one scale for every level (`sprites.panel_sprite`). The sprites are wider than a tile's gap and overlap their neighbors, so `Buildings.sort_by_depth` keeps the list (the draw order) back to front by the tile's screen position (`unselected_rect` y, then x), after every build, load, move, merge and age change.
+shows the board's sprite at one scale for every level (`sprites.panel_sprite`). The sprites are wider than a tile's gap and overlap their neighbors, so `Buildings.sort_by_depth` keeps the list (the draw order) back to front by the tile's screen position (`unselected_rect` y, then x), after every build, load, merge and age change; while something slides (`Buildings.update`) it orders by where each building is drawn now (rect bottom, then x), and sorts back to the tile order on the frame after everything has landed. The mouse hits the front-most opaque sprite (`Building.is_over`, used for the booster highlight).
 
 Boosters (issue #51) are `Building`s with a `booster_multiplier` (None for a normal building;
 `is_booster`), no payout callback and speed 0. They come from `Buildings.create(..., booster=True)`

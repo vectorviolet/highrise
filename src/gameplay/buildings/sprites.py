@@ -110,6 +110,12 @@ def window_panes(
 
 
 @cache
+def solid_mask(age: str, level: int, booster: bool = False) -> pygame.Mask:
+    """The sprite's opaque pixels (alpha 128 or more): what a click or the mouse can hit."""
+    return pygame.mask.from_surface(game_sprite(age, level, booster), 127)
+
+
+@cache
 def tallest_world_height() -> int:
     """The height of the tallest sprite in the world, over every age and level (boosters too)."""
     return max(

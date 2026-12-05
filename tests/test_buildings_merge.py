@@ -362,3 +362,31 @@ def test_a_move_leaves_the_buildings_back_to_front(assets):
 
     keys = [(b.tile.unselected_rect.y, b.tile.unselected_rect.x) for b in buildings]
     assert keys == sorted(keys)
+
+
+def test_a_building_sliding_toward_the_back_stays_in_front_until_it_passes(assets):
+    # Column 1 slides up from row 3 to row 1, past the height of the tile (1, 2): by destination the mover is
+    # behind the neighbor at once, but on screen it is still in front until it has passed it.
+    buildings, tilemap = make_grid(assets)
+    neighbor = place(buildings, tilemap, level=2, row=1, col=2)
+    mover = place(buildings, tilemap, level=2, row=3, col=1)
+    buildings.sort_by_depth()
+    assert buildings.index(mover) > buildings.index(neighbor)
+
+    buildings.move("up", tilemap, MAX_LEVEL)
+    assert buildings.is_moving()
+    assert mover.tile.row_number == 1
+
+    seen_in_front = False
+    for _ in range(400):
+        buildings.update()
+        if not buildings.is_moving():
+            break
+        if mover.rect.bottom > neighbor.rect.bottom:
+            assert buildings.index(mover) > buildings.index(neighbor)
+            seen_in_front = True
+        else:
+            assert buildings.index(mover) < buildings.index(neighbor)
+    assert not buildings.is_moving()
+    assert seen_in_front  # it was in front for the first part of the slide
+    assert list(buildings) == [mover, neighbor]  # landed: the tile order again

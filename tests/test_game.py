@@ -20,6 +20,7 @@ from app.game import CURSOR_HOTSPOT, CURSOR_STATE, Game, format_volume
 from app.game_persistence import GameSettings
 from domain.player import Player
 from gameplay.buildings.boosters import BoosterConfig
+from gameplay.buildings import sprites
 from gameplay.buildings.building import AGES, Building, Buildings
 from gameplay.day_night import START_TIME, STEP, DayNight
 from gameplay.tasks import AgeTasks, TasksConfig
@@ -1835,3 +1836,35 @@ def test_the_dollar_a_merge_makes_of_two_fractions_is_paid_with_its_text(assets)
     (merged,) = game.buildings
     assert merged.income_fraction == pytest.approx(0.2)
     assert len(game.floating_texts.texts) == 1
+
+
+def test_a_booster_behind_a_tall_building_does_not_light_when_the_front_sprite_is_hovered(
+    assets,
+):
+    game, booster = _hover_game(assets)  # a booster on (2, 2)
+    game.add_building(11, 3, 3, "left")  # in front of it, taller than the tile's gap
+    tower = next(b for b in game.buildings if b.level == 11)
+    assert game.buildings.index(booster) < game.buildings.index(tower)  # drawn first
+
+    def pixels(building):
+        solid = sprites.solid_mask(building.age, building.level, building.is_booster)
+        w, h = solid.get_size()
+        return {
+            (building.rect.x + x, building.rect.y + y)
+            for x in range(w)
+            for y in range(h)
+            if solid.get_at((x, y))
+        }
+
+    both = pixels(booster) & pixels(tower)
+    only_booster = pixels(booster) - pixels(tower)
+    assert (
+        both and only_booster
+    )  # the sprites overlap and the booster shows beside the tower
+    game.mouse.position = min(both)
+    game._highlight_boosted_tiles()
+    assert _lit(game) == set()  # the tower in front owns the pixel
+
+    game.mouse.position = min(only_booster)
+    game._highlight_boosted_tiles()
+    assert _lit(game) != set()
