@@ -61,7 +61,7 @@ Option C, with one orientation, approved by the owner. The files are `assets/ima
 - The window masks feed the night windows of the day and night prototype (#88, PR #122, merged first):
   `sprites.window_panes` now reads `<age>/masks/NN_mask.png` instead of finding pane pixels in the
   Kenney pieces (see the next section).
-- The 4x masters are not in the repo (the owner's asset library has them).
+- The 4x masters were not in the repo at first; they are now in `art/buildings/masters/` (issue #126).
 
 ## Result
 

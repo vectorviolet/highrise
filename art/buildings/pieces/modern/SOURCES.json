@@ -1,0 +1,12 @@
+{
+ "ground_door": "cut L1",
+ "ground_window": "cut L3",
+ "floor": "cut L10 row 1",
+ "floor_balcony": "cut L10 row 2 (+ hanging balcony slab)",
+ "roof_basic": "cut L2",
+ "roof_chimney": "cut L3",
+ "roof_dormer": "cut L6",
+ "roof_tall": "Codex",
+ "roof_spire": "cut L11",
+ "prop_porch": "cut L8 lower-left"
+}

@@ -69,7 +69,7 @@ packs:
 files:
   # The building and booster sprites and their window masks (assets/images/buildings/<age>/, layout in
   # config/buildings.yaml): the cover-style art of issue #124, AI-generated with OpenAI Codex (image
-  # generation) and post-processed to the game size (the 4x masters stay in the owner's asset library);
+  # generation) and post-processed to the game size (the 4x masters and the pieces they are built from are in art/);
   # the owner approved shipping it. MIT, like the code.
   "images/buildings/brick/01.png":
     source: own

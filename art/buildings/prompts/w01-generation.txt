@@ -1,0 +1,8 @@
+Mode: built-in image_gen
+
+Use case: stylized-concept. Create a single game building sprite: WOOD building level 1 of 11, the smallest one-floor tiny wooden hut.
+Use the attached Highrise store cover only as the rendering-style reference. Match its chunky cartoony voxel-ish isometric blocks, soft bevels, thick dark-brown outline around every shape, saturated warm colors, small chunky details and clean flat shading.
+Background: perfectly flat pure chroma-key green #00FF00 across every pixel around the building. No gradient, ground, tile, grass, shadows, bushes or scenery. Building floats alone, centered with generous margin.
+Camera: classic orthographic 2:1 isometric dimetric view from above, seeing the roof/top, left-front and right-front walls equally. Horizontal axes run at precisely approximately 26.565 degrees from horizontal. Light from upper left: top faces lightest, left faces medium, right faces darkest.
+Object: square ground footprint one tile, only ONE floor tall, warm orange-brown wooden plank walls with chunky dark corner posts. One plain opaque wooden door on the LEFT-front wall (facing down-left). Entire right-front wall is uninterrupted wooden planks. Low flat-ish SHORT roof of orange wooden planks, shallow profile with slight overhang.
+Absolutely NO WINDOWS anywhere, including door and roof. No glass, no glowing areas, no second floor, no chimney, no additional objects. No cast shadow on ground. No text, logo or watermark. Clean compact silhouette, exact visual style of the wooden huts in the provided cover with the simpler level-1 design specified here.

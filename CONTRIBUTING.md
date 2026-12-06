@@ -80,6 +80,13 @@ It runs the game headless with a seeded random generator and temporary saves, an
 devlog's candidate pictures. A PR that changes how the game looks reruns it and commits the changed
 pictures. The screenshots stay at full 1920x1080.
 
+## Building art
+
+The sources of `assets/images/buildings/` are in `art/` (see [art/README.md](art/README.md)).
+`uv run scripts/assemble_buildings.py --check` rebuilds the 44 building sprites from the pieces in
+`art/buildings/pieces/` and compares them with the committed files; `--out DIR` writes the rebuild
+to a folder of your choice instead (it never writes into `assets/` or `art/`).
+
 ## Cover and banner
 
 `docs/design/cover.png` and `docs/design/banner.png` (and their itch.io copies in `docs/store/`) are
