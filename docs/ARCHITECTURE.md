@@ -21,7 +21,8 @@ src/util/              Frozen-build resource paths
 src/pygamine/          Engine submodule (Application, PanelLoaderExt, Database, GameAudio, ...)
 config/                YAML: assets, panels, settings, buildings, tasks, language files
 assets/                Images, sounds, fonts (every file listed in assets/SOURCES.yaml)
-scripts/               Smoke test, README media, cover and banner, credits and devlog generators
+art/                   Source art (masters, pieces, prompts) the sprites in assets/ are made from; never shipped (art/README.md)
+scripts/               Smoke test, README media, cover and banner, building assembly, credits and devlog generators
 tests/                 The app's own pytest suite
 docs/                  Devlog, decision records, design art, store page text, screenshots
 ```

@@ -1,0 +1,11 @@
+Create a game sprite: WOOD building LEVEL 4 of 11. Output PNG at 1024x1536 portrait.
+Input 1 is the game's store cover, STYLE ONLY. Input 2 is level 1, scale reference. Input 3 is previous level 3, the primary building identity and precise footprint/scale reference.
+Match cover rendering: chunky cartoony voxel-ish isometric blocks, soft bevels, thick dark-brown outline around every shape, clean flat shading, saturated orange-brown colors. Light from top-left: top faces lightest, left faces medium, right faces darkest.
+Camera: classic 2:1 dimetric isometric view from above, horizontal edges about 26.5 degrees. See roof, left-front door wall, right-front window wall. Preserve reference camera.
+Background absolutely uniform pure chroma-key green #00FF00, no ground, tile, grass, cast shadow, other objects, text or watermark.
+Building centered horizontally, bottom corner at y approximately 1415 (92% canvas height), same width/footprint as level 3 (approximately x218 to805 including roof). Keep ground floor exactly the same size, height, and location as reference 3. Do NOT shrink/squash to fit. Plenty of green room above.
+Same warm orange-brown plank house, dark brown corner posts, orange plank roof, door on LEFT-front ground-floor wall, ONE large window on RIGHT-front ground-floor wall. Preserve those.
+ONE upgrade: add a full SECOND FLOOR between ground floor and roof, with EXACTLY SAME wall height and footprint as ground floor. Two clearly distinct full-height stories, no intermediate roof. Roof is translated upward to cover second floor, not widened. Second floor has ONE BIG window on EACH of its two visible wall faces (three windows total in whole building).
+Keep chimney on roof but SHORTEN it: chimney extends only approximately HALF ONE FLOOR HEIGHT above roof ridge, clearly shorter than reference 3 chimney.
+All windows about half their wall face width with plain brown wood frames, at least quarter-face width blank planks on either side for future shutters. NO shutters. Every glass pane ONE perfectly flat uniform pale yellow #FFF2A0 with NO gradients, glow, reflections, highlights, crossbars or mullions. NOTHING ELSE is that pale yellow: door knob orange, all trim orange/brown.
+Preserve reference footprint, original floor height, camera, outline, materials and palette. Do not copy cover text or scenery.

@@ -1,0 +1,49 @@
+name: Building art
+
+# Rebuilds the 44 building sprites from the modular pieces in art/buildings/pieces/ and
+# checks that the committed masters (art/buildings/masters/) and the shipped sprites and
+# window masks (assets/images/buildings/) are pixel-identical to the rebuild, so the
+# pieces, the masters and the game's sprites cannot drift apart unnoticed.
+# Separate from ci.yml and not a required check: it only runs when the art, the script or
+# this file changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "art/buildings/**"
+      - "assets/images/buildings/**"
+      - "scripts/assemble_buildings.py"
+      - ".github/workflows/art.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "art/buildings/**"
+      - "assets/images/buildings/**"
+      - "scripts/assemble_buildings.py"
+      - ".github/workflows/art.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: art-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Building art matches its pieces
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The script declares its own dependencies (PEP 723), so no project install.
+      - name: Set up uv + Python
+        uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Rebuild and compare
+        run: uv run scripts/assemble_buildings.py --check

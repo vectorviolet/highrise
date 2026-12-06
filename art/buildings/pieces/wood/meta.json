@@ -1,0 +1,18 @@
+{
+ "ground_door": {
+  "pitch": 94
+ },
+ "ground_window": {
+  "pitch": 94
+ },
+ "floor": {
+  "pitch": 90
+ },
+ "floor_balcony": {
+  "pitch": 106
+ },
+ "prop_porch": {
+  "porch_dx": 57,
+  "porch_dy": 37
+ }
+}
