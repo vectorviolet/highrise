@@ -317,7 +317,13 @@ def assemble_level(
     pieces: dict[str, Piece], recipe: Sequence[str]
 ) -> tuple[Image.Image, Mask]:
     """Stack the recipe's pieces; return the 4x RGBA image and its pane mask, cropped
-    to the box centered on the footprint (the lowest corner is the last row)."""
+    to the box centered on the footprint (the lowest corner is the last row).
+
+    The box width is a multiple of SCALE but its height is not (35 of the 44 masters
+    are not a multiple of 4 high), so ``to_game`` drops the remainder rows and squashes
+    the sprite by up to 3 master rows. The shipped sprites were approved that way, so
+    this is kept; padding the top to a multiple of SCALE would change their pixels.
+    """
     canvas = Image.new(RGBA, CANVAS, (0, 0, 0, 0))
     mask = np.zeros((CANVAS[1], CANVAS[0]), bool)
     base = CANVAS[1] - BASE_MARGIN
@@ -349,7 +355,11 @@ def assemble_level(
 
 
 def to_game(master: Image.Image, style: Style) -> tuple[Image.Image, Mask]:
-    """The 4x master to the game sprite (LANCZOS, cleaned, panes re-snapped) and its mask."""
+    """The 4x master to the game sprite (LANCZOS, cleaned, panes re-snapped) and its mask.
+
+    The size is ``width // SCALE`` by ``height // SCALE``: see ``assemble_level`` for the
+    rounding of the height.
+    """
     size = (master.width // SCALE, master.height // SCALE)
     small = clean(master.resize(size, Image.Resampling.LANCZOS))
     small, _ = snap_panes(small, style, 1)
