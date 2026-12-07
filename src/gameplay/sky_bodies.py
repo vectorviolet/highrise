@@ -5,11 +5,11 @@ sky from the left edge at dawn to the right edge at dusk, the moon does the same
 dawn. The arc runs across the canvas, and up and down in pixels of the authored 1080 high layout
 (the board is drawn at fixed pixels of the authored 1920x1080 layout, not scaled or centered with
 the canvas, so the arc's top stays over the board's middle and its height never follows the canvas
-height). The sun is drawn in the sky layer, under the
+height). The moon's arc is the sun's raised by MOON_RAISE (see `body_position`). The sun is drawn in the sky layer, under the
 clouds and the board, so the day and night tint covers it like the rest of the scene. The moon is
 drawn after the tint (and the light map), so the night does not dim it; that puts it over the
-clouds, but its arc stays above the board (tests/test_sky_bodies.py checks it), and it is drawn
-before the HUD.
+clouds, but its disc and glow stay clear of the tallest towers and above the board
+(tests/test_sky_bodies.py checks it), and it is drawn before the HUD.
 """
 
 import math
@@ -40,6 +40,11 @@ AUTHORED_HEIGHT = 1080
 AUTHORED_WIDTH = 1920
 HORIZON = 0.46  # where a body is at the left and right edges
 PEAK = 0.13  # where it is at the top of its arc (the HUD bar is at the bottom)
+# The moon's whole path is this many pixels (of the authored 1080 layout) higher than the sun's,
+# same shape and timing: at the top of the sun's arc the moon's glow touched the spire of a level 11
+# tower on the back corner tile. 40 px still left 6 px of glow on a tower; 60 px would cut more of
+# the glow off the top of the screen.
+MOON_RAISE = 50
 SUN_RADIUS = 0.05
 MOON_RADIUS = 0.04
 MOON_GLOW_FACTOR = 2.2  # the glow reaches this many radii from the center
@@ -72,14 +77,24 @@ def elevation(value: float) -> float:
 
 
 def position(value: float, size: tuple[int, int]) -> tuple[float, float]:
-    """The body's center at `progress` `value` on a canvas of `size`: across the canvas (a
-    canvas is as wide as the authored layout or wider; the top of the arc stays over the
-    authored layout's middle, where the board is, on a wider one too), and up and down in pixels
-    of the authored layout."""
+    """The sun's center at `progress` `value` on a canvas of `size` (the moon's is `body_position`):
+    across the canvas (a canvas is as wide as the authored layout or wider; the top of the arc
+    stays over the authored layout's middle, where the board is, on a wider one too), and up and
+    down in pixels of the authored layout."""
     return (
         AUTHORED_WIDTH / 2 + (value - 0.5) * size[0],
         AUTHORED_HEIGHT * (HORIZON - (HORIZON - PEAK) * elevation(value)),
     )
+
+
+def body_position(
+    which: str, value: float, size: tuple[int, int]
+) -> tuple[float, float]:
+    """Where `which` (SUN or MOON) is drawn at `progress` `value` on a canvas of `size`: the
+    sun's `position`, the moon's raised by MOON_RAISE. The one place the game and the tests get a
+    body's position from."""
+    x, y = position(value, size)
+    return (x, y - MOON_RAISE) if which == MOON else (x, y)
 
 
 def sun_warmth(value: float) -> float:
@@ -172,7 +187,7 @@ class SkyBodies:
             return
         size = surface.get_size()
         body = self._sun(value) if self.which == SUN else self._moon()
-        x, y = position(value, size)
+        x, y = body_position(self.which, value, size)
         surface.blit(body, body.get_rect(center=(round(x), round(y))))
 
     def _sun_level(self, level: int) -> pygame.Surface:

@@ -48,26 +48,25 @@ def test_the_arc_spans_the_canvas_with_its_top_over_the_authored_middle(size):
     assert sky_bodies.position(1, (1920, 1080))[0] == pytest.approx(1920)
 
 
-@pytest.mark.parametrize(
-    "size",
-    [
-        (1920, 1080),
-        (1920, 1200),
-        (1920, 1440),
-        (2304, 1080),
-        (2560, 1080),
-        (2560, 1440),
-    ],
-)
-def test_the_moon_never_touches_a_building(size):
-    # The moon is drawn over the board, so its disc must miss the tallest building (level 11, of
-    # every age) on every tile of the biggest board (selected: 10 px up). The glow around the disc
-    # may graze the top of a tower on one of the three back-left tiles: the cover-style towers are
-    # up to 212 px tall (the Kenney ones were 154), and the glow is soft light, not a shape.
+BIG_BOARD_SIZES = [
+    (1920, 1080),
+    (1920, 1200),
+    (1920, 1440),
+    (2304, 1080),
+    (2560, 1080),
+    (2560, 1440),
+]
+
+
+def _tower_overlap(size, raise_by=None, reach=None, lift=10):
+    """The most pixels of a circle (`reach` px around the moon's center, the disc by default)
+    that cover a level 11 tower (of every age) on any tile of the biggest board (`lift` px up: 10
+    for a selected building, 0 for the others) along the moon's whole path. `raise_by` replaces MOON_RAISE (to prove the test can fail)."""
     radius = round(sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT)
-    disc_surface = pygame.Surface((2 * radius + 1, 2 * radius + 1), pygame.SRCALPHA)
-    pygame.draw.circle(disc_surface, (255, 255, 255, 255), (radius, radius), radius)
-    disc = pygame.mask.from_surface(disc_surface)
+    reach = radius if reach is None else reach
+    circle_surface = pygame.Surface((2 * reach + 1, 2 * reach + 1), pygame.SRCALPHA)
+    pygame.draw.circle(circle_surface, (255, 255, 255, 255), (reach, reach), reach)
+    circle = pygame.mask.from_surface(circle_surface)
     tile_middle = Tile(1, 1).rect.width // 2  # sprites are centered on their tile
     towers = []
     for age in sprites.age_names():
@@ -79,22 +78,63 @@ def test_the_moon_never_touches_a_building(size):
                 pygame.mask.from_surface(sprite, 127),
             )
         )
+    extra = 0 if raise_by is None else sky_bodies.MOON_RAISE - raise_by
+    worst = 0
     for row in range(1, 8):
         for column in range(1, 8):
             tile_x, tile_y = Tile.get_position(row, column)
             for width, height, solid in towers:
                 left = tile_x + tile_middle - width // 2
-                top = tile_y + 52 - height - 10
+                top = tile_y + 52 - height - lift
                 for i in range(401):
-                    x, y = sky_bodies.position(i / 400, size)
-                    offset = (round(left - (x - radius)), round(top - (y - radius)))
-                    assert disc.overlap(solid, offset) is None, (
-                        size,
-                        x,
-                        y,
-                        row,
-                        column,
-                    )
+                    x, y = sky_bodies.body_position(sky_bodies.MOON, i / 400, size)
+                    y += extra
+                    offset = (round(left - (x - reach)), round(top - (y - reach)))
+                    worst = max(worst, circle.overlap_area(solid, offset))
+    return worst
+
+
+GLOW = round(
+    sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT * sky_bodies.MOON_GLOW_FACTOR
+)
+
+
+@pytest.mark.parametrize("size", BIG_BOARD_SIZES)
+def test_the_moon_and_its_glow_never_touch_a_building(size):
+    # The moon is drawn over the board, so its disc must miss the tallest building (level 11, of
+    # every age) on every tile of the biggest board, selected (10 px up) or not, and its whole
+    # glow must miss every unselected one. Accepted: a selected modern tower on the back corner
+    # tile (1, 1) may still touch the last 6 px or fewer of the glow's faintest outer edge.
+    # The cover-style towers are up to 212 px tall (the Kenney ones were 154).
+    assert _tower_overlap(size) == 0
+    assert _tower_overlap(size, reach=GLOW, lift=0) == 0
+    assert _tower_overlap(size, reach=GLOW) <= 6
+
+
+def test_the_overlap_check_fails_when_the_moon_is_not_raised():
+    # Proof the checks above can fail: with no raise the glow touches towers.
+    assert _tower_overlap((1920, 1080), raise_by=0, reach=GLOW, lift=0) > 0
+
+
+def test_only_the_moon_is_raised_and_the_sun_keeps_its_path():
+    size = (1920, 1080)
+    assert sky_bodies.MOON_RAISE == 50
+    for i in range(101):
+        value = i / 100
+        sun = sky_bodies.body_position(sky_bodies.SUN, value, size)
+        moon = sky_bodies.body_position(sky_bodies.MOON, value, size)
+        assert sun == sky_bodies.position(value, size)
+        assert moon[0] == sun[0]
+        assert moon[1] == pytest.approx(sun[1] - 50)
+    # the sun's path is the authored one: the horizon at the edges, PEAK at the top
+    assert sky_bodies.position(0, size)[1] == pytest.approx(0.46 * 1080)
+    assert sky_bodies.position(0.5, size)[1] == pytest.approx(0.13 * 1080)
+
+
+def test_the_moon_disc_stays_on_screen_at_the_peak():
+    radius = round(sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT)
+    _x, y = sky_bodies.body_position(sky_bodies.MOON, 0.5, (1920, 1080))
+    assert y - radius >= 0
 
 
 def test_warmth_is_highest_on_the_horizon():
@@ -108,7 +148,7 @@ def test_the_moon_arc_stays_above_the_board():
     size = (1920, 1080)
     for i in range(101):
         value = i / 100
-        x, y = sky_bodies.position(value, size)
+        x, y = sky_bodies.body_position(sky_bodies.MOON, value, size)
         if 0.26 * size[0] <= x <= 0.74 * size[0]:
             assert y + sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT < 354
 
@@ -178,3 +218,18 @@ def test_every_sun_level_is_the_same_size_so_the_disc_never_moves():
     }
     assert len(sizes) == 1
     assert bodies._sun(0.0).get_size() == bodies._sun(0.5).get_size() == sizes.pop()
+
+
+def test_the_drawn_moon_is_at_the_raised_position():
+    radius = round(sky_bodies.MOON_RADIUS * sky_bodies.AUTHORED_HEIGHT)
+    surface = pygame.Surface((1920, 1080))
+    clock = _Clock()
+    clock.time = 0.0  # the moon at the top of its arc
+    sky_bodies.SkyBodies(clock, "moon").draw(surface)
+    x, y = sky_bodies.body_position(sky_bodies.MOON, 0.5, (1920, 1080))
+    inside_top = surface.get_at((round(x), round(y) - radius + 3))
+    assert tuple(inside_top)[:3] == sky_bodies.MOON_COLOR
+    # the same spot on the old, lower path is outside the disc
+    assert tuple(surface.get_at((round(x), round(y) + 50 - radius + 3)))[:3] != (
+        sky_bodies.MOON_COLOR
+    )

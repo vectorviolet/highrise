@@ -16,6 +16,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- In the day and night prototype the moon's path is 50 px higher (the sun's is unchanged), so its glow no longer touches the tallest towers ([#88](https://github.com/vectorviolet/highrise/issues/88), [devlog](docs/devlog/2026-11-30-day-night-prototype.md)).
 - Updated to pygamine v1.1.0, whose exact frame pacer would have run the game about 8.5% faster than before (the old `Clock.tick(165)` really ran about 152 updates a second, and buildings and clouds move a fixed step per update). The desktop frame cap is now `window.fps: 152`, so buildings and clouds move at today's speed; payouts, the day/night cycle and the other timers use real time and are unchanged. The browser keeps its speed through the new `window.web_motion_fps: 165`. The music now streams through `pygame.mixer.music`; nothing in the game depended on its old channel.
 
 ### Development
