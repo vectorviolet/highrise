@@ -85,9 +85,11 @@ is drawn after the tint and the light map (the owner wanted it bright), so it is
 layer but under the HUD. The board is drawn at fixed pixels of the authored 1920x1080 layout (it is
 not scaled or centered with the canvas), so the arc runs across the canvas, and up and down in
 pixels of the authored 1080 layout, with its top over the authored middle where the board is: on a
-taller or wider canvas (16:10, 4:3, 21:9) the moon does not cross the buildings. A test checks the
-moon and its glow never touch a building on any tile of the biggest board at 1920x1080, 1920x1200,
-1920x1440, 2304x1080, 2560x1080 and 2560x1440. The sun is a flat disc with a soft glow, warmer, orange and larger
+taller or wider canvas (16:10, 4:3, 21:9) the moon does not cross the buildings. The moon's path is the sun's raised
+by 50 px of the authored layout (see "Moon raised" below). Tests check that the moon's disc never touches a building, selected or not, and
+that its whole glow never touches an unselected one, on any tile of the biggest board at 1920x1080, 1920x1200,
+1920x1440, 2304x1080, 2560x1080 and 2560x1440 (the last few pixels, 6 at most, of the glow's faintest edge may still touch a selected
+modern tower on the back corner tile). The sun is a flat disc with a soft glow, warmer, orange and larger
 near the horizon (its color, glow size and glow strength blend smoothly between six cached
 surfaces, so nothing steps); the moon is a pale disc with a few craters and a bluish glow. The moon is not tinted.
 
@@ -115,6 +117,31 @@ look B at night with stars 10.1 ms, look B by day 1.9 ms (the lights draw nothin
 sunset 7.6 ms and at golden hour 6.8 ms (the gradient itself is about 0.6 ms; the full-screen
 tint is most of the rest).
 
+## Moon raised
+
+**Date:** 2026-12-07 · **Decided by:** the owner, from a before and after comparison.
+
+At the top of its path the moon's glow touched the spire of a level 11 tower on the back corner
+tile (row 1, column 1). The moon's whole path now goes 50 px up (`MOON_RAISE` in
+`sky_bodies.py`; same shape and timing; the sun's path is unchanged, because the sky gradient,
+`SkyFill` and several tests use it). The worst moment (progress 0.49, level 11 modern towers on
+the back-left tiles), before and after:
+
+<img src="img/88-moon-raised.png" width="640">
+
+Measured at 1920x1080 with the glow as a full circle (radius 95) and unselected towers: before,
+up to 515 px of the glow overlap a tower (798 px with a selected tower, lifted 10 px); raised by 40 px, 6 px;
+by 50 px, 0. Selected towers still touch at most 6 px of the glow's faintest outer edge, on
+the modern tower of the back corner tile (3 px on the wider canvases); that is accepted, since the glow is
+almost transparent there. The disc misses every tower either way. At the peak the glow's top is cut off
+by about 5 px at the top of the screen; also accepted.
+
+Rejected: keeping the path (the glow touches the spires), and 60 px (the glow clears even selected
+towers, but more of it is cut off at the top of the screen).
+
+The pictures of the night above (`night-*`, `late-night-*` and `twinkle-strip`, and perhaps
+`closeup-night-glow`) were made with the old moon path; they are not regenerated.
+
 ## Try it
 
 From the repo root:
@@ -124,7 +151,7 @@ From the repo root:
 (`a` for look A; PowerShell: `$env:HIGHRISE_DAYNIGHT="b"; uv run python __main__.py`.)
 `HIGHRISE_DAYNIGHT_SECONDS=240` sets the real seconds per day (default 240, four minutes). On the game panel:
 F6 pause or resume, F7 and F8 step the time back or forward by an eighth of a day, F9 switch the
-look. It starts at dawn.
+look. It starts at dawn. To see the moon at its top over the tallest towers, press F6 (pause), then F8 six times (dawn plus six eighths is midnight), and build or merge to level 11.
 
 ## Decision
 
