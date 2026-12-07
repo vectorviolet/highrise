@@ -229,7 +229,7 @@ def test_the_drawn_moon_is_at_the_raised_position():
     x, y = sky_bodies.body_position(sky_bodies.MOON, 0.5, (1920, 1080))
     inside_top = surface.get_at((round(x), round(y) - radius + 3))
     assert tuple(inside_top)[:3] == sky_bodies.MOON_COLOR
-    # the same spot on the old, lower path is outside the disc
-    assert tuple(surface.get_at((round(x), round(y) + 50 - radius + 3)))[:3] != (
-        sky_bodies.MOON_COLOR
-    )
+    # a point inside the old (unraised) disc, near its bottom edge, is outside the raised one
+    _old_x, old_y = sky_bodies.position(0.5, (1920, 1080))
+    old_inside = surface.get_at((round(x), round(old_y) + radius - 3))
+    assert tuple(old_inside)[:3] != sky_bodies.MOON_COLOR

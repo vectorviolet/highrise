@@ -8,7 +8,8 @@ the canvas, so the arc's top stays over the board's middle and its height never 
 height). The moon's arc is the sun's raised by MOON_RAISE (see `body_position`). The sun is drawn in the sky layer, under the
 clouds and the board, so the day and night tint covers it like the rest of the scene. The moon is
 drawn after the tint (and the light map), so the night does not dim it; that puts it over the
-clouds, but its disc and glow stay clear of the tallest towers and above the board
+clouds, but its disc stays clear of every tower, and its glow of every tower that is not selected
+(a selected one may touch the glow's faintest edge), and it stays above the board
 (tests/test_sky_bodies.py checks it), and it is drawn before the HUD.
 """
 
