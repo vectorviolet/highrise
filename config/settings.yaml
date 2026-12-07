@@ -1,6 +1,12 @@
 window:
   size: [1920, 1080]
-  fps: 165
+  # The desktop frame cap. Buildings and clouds move a fixed step per update, tuned while
+  # `Clock.tick(165)` really ran about 152 updates a second; pygamine 1.1's frame pacer is exact,
+  # so 152 keeps today's speed (165 would be about 8.5% faster).
+  fps: 152
+  # The browser's motion steps a second (see `Game._update_web_motion`), kept at what the browser
+  # has always run, independent of the desktop cap above.
+  web_motion_fps: 165
   title: "Highrise"
 
 gameplay:

@@ -681,12 +681,12 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             game_panel["clouds"].update()
 
     def _update_web_motion(self) -> None:
-        # The motion steps are per update, tuned for the desktop's `window.fps` updates a second,
-        # but the browser presents WEB_FPS frames a second. The frame above did one whole update;
-        # add the motion steps the elapsed time still owes (about fps / WEB_FPS - 1 a frame). The
-        # rest of the frame (panels, timers, texts) is time-based. Drop long stalls (a background
+        # The motion steps are per update, tuned for `window.web_motion_fps` updates a second (the
+        # browser's own rate, not the desktop cap `window.fps`), but the browser presents WEB_FPS
+        # frames a second. The frame above did one whole update; add the motion steps the elapsed
+        # time still owes (about web_motion_fps / WEB_FPS - 1 a frame). The rest of the frame (panels, timers, texts) is time-based. Drop long stalls (a background
         # tab) instead of catching up forever.
-        tick_ms = 1000 / self.settings["window"]["fps"]
+        tick_ms = 1000 / self.settings["window"]["web_motion_fps"]
         self._web_elapsed_ms += (
             min(self.clock.get_time(), WEB_MAX_CATCH_UP_MS) - tick_ms
         )

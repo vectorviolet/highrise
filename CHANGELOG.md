@@ -14,8 +14,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A small version label (`v1.1.0` in a release, `v1.1.0-dev` from source) in the bottom-right corner of every menu page, never on the board. The DISPLAY page has a VERSION LABEL row (on by default, saved at once) and its reset button, now RESET UI, resets it too ([PR #116](https://github.com/vectorviolet/highrise/pull/116), [devlog](docs/devlog/2026-11-29-version-label.md)).
 - F11 shows a small label naming the new window mode, on desktop and in the browser (where F11 asks the browser for fullscreen). In the browser the first frame also shows "Progress is saved in this browser. Private windows don't keep it." (also in Turkish), and the storage warnings (unavailable, or an unreadable save that was kept) moved from a box at the top of the page into the same bottom-center slot (one message at a time, the newest wins). A warning that still applies is shown again after a save, at most once a minute, and disappears when it stops applying ([PR #116](https://github.com/vectorviolet/highrise/pull/116), [devlog](docs/devlog/2026-11-29-version-label.md)).
 
+### Changed
+
+- Updated to pygamine v1.1.0, whose exact frame pacer would have run the game about 8.5% faster than before (the old `Clock.tick(165)` really ran about 152 updates a second, and buildings and clouds move a fixed step per update). The desktop frame cap is now `window.fps: 152`, so buildings and clouds move at today's speed; payouts, the day/night cycle and the other timers use real time and are unchanged. The browser keeps its speed through the new `window.web_motion_fps: 165`. The music now streams through `pygame.mixer.music`; nothing in the game depended on its old channel.
+
 ### Development
 
+- A `Web smoke` workflow (pygamine's reusable one) starts the web build in headless Chrome on pushes to `main` and on demand; it is not a required check. The weekly store-drift workflow follows the submodule to v1.1.0.
 - The source art of the cover-style buildings is now in the repo: `art/` has the 4x masters, the modular pieces, the generation prompts, the grass tile's source and the icon's cutouts, and `scripts/assemble_buildings.py --check` rebuilds the 44 building sprites from the pieces ([#126](https://github.com/vectorviolet/highrise/issues/126)). `art/` is never shipped.
 
 - The browser build, store tools, devlog index and spelling list now come from pygamine (same browser page, minus the white focus frame around the canvas, and PyYAML's license is bundled); the window icon and storage probe use pygamine's too. The weekly itch.io page check is pygamine's reusable workflow.

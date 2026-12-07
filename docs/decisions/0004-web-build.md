@@ -33,7 +33,8 @@ Chokepoint's (`scripts/build_web.py`, `web/template.tmpl`, the itch.io limit che
 - **Rendering:** translucent blits use pygamine's `ALPHA_BLIT` (the browser's SDL2 build lacks
   `BLEND_ALPHA_SDL2`); it changes nothing on desktop.
 - **Frame rate:** the browser presents 60 frames a second, but motion (buildings sliding, clouds)
-  steps per update at the desktop's 165 a second. A desktop update steps the buildings twice (the
+  steps per update at `window.web_motion_fps` (165) a second, separate from the desktop's frame cap
+  `window.fps` (152 since pygamine 1.1, which paces exactly). A desktop update steps the buildings twice (the
   game panel's own update and the world's) and the clouds once; the browser runs the same
   number of steps per second by elapsed time, and everything else (panels, timers, texts) once
   a frame.

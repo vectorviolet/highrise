@@ -37,6 +37,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-11-30 | [Day and night cycle: prototype](2026-11-30-day-night-prototype.md) | Visuals | #88, PR #122 |
 | 2026-11-30 | [Hardware cursor](2026-11-30-hardware-cursor.md) | UI | #118, PR #120 |
 | 2026-12-05 | [Cover-style building art](2026-12-05-cover-style-art.md) | Art | #124, PR #125 |
+| 2026-12-07 | [Keeping the game's speed on pygamine 1.1](2026-12-07-pygamine-1-1-speed.md) | Engine, web | PR #128 |
 <!-- index:end -->
 
 ## Adding an entry

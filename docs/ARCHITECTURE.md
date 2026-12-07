@@ -99,7 +99,7 @@ merges. [ADR 0002](decisions/0002-settings-table.md) explains the separate setti
 
 ## Audio
 
-Music plays on channel 0 and sound effects on a pool of channels, through pygamine's `GameAudio`; the
+Music streams through `pygame.mixer.music` and sound effects play on a pool of channels, through pygamine's `GameAudio`; the
 master volume scales both. Build (one sound per age), NEXT AGE and sell have their own sounds,
 chosen from `action_sounds` in `config/settings.yaml` by `src/app/action_sounds.py`. The background
 track is optional: without the `bg` entry in `config/assets.yaml` the game plays no music and hides
