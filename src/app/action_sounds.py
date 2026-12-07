@@ -3,7 +3,7 @@
 `action_sounds` in config/settings.yaml names a manifest sound (config/assets.yaml) for each,
 so the owner can swap a sound, or give every age the same one, without touching code. Each plays
 through `GameAudio.play_sfx`: a free channel of the SFX pool, at the master and SFX volumes,
-leaving the music channel and the reserved channels alone.
+leaving the reserved channels alone (the music streams through `pygame.mixer.music`).
 """
 
 from dataclasses import dataclass

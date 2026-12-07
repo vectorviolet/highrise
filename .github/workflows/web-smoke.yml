@@ -1,0 +1,23 @@
+name: Web smoke
+
+# Builds the web bundle and starts it in headless Chrome (pygamine's reusable workflow, ADR 0012
+# there). Not a required check: it needs the network (pygbag's CDN), so a flaky run must never
+# block a merge. It runs on pushes to main and on demand, not on pull requests; run it by hand
+# from the Actions tab (or locally: `uv run python scripts/build_web.py`, then
+# `uv run python -m pygamine.devtools.web_smoke`) when a PR touches the web build.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    # The same ref after the @ and in pygamine-ref, so the workflow and the tool are one
+    # version. Bump both with the submodule (the game's own pygamine must be this release or
+    # newer, or the game never reports it is running).
+    uses: vectorviolet/pygamine/.github/workflows/web-smoke.yml@v1.1.0
+    with:
+      pygamine-ref: v1.1.0

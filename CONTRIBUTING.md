@@ -140,6 +140,19 @@ internet and retries once on failure; `--stage-only` validates the staged files
 without running pygbag (offline staging requires an environment already prepared by `uv sync`). The runtime also loads from pygame-web.github.io.
 Keep the tab focused when measuring performance: hidden tabs are throttled.
 
+To check that a build starts without opening a browser yourself, build it and run pygamine's
+smoke test (needs Chrome or Chromium and the network):
+
+```bash
+uv run python scripts/build_web.py
+uv run python -m pygamine.devtools.web_smoke
+```
+
+It writes `console.log` and `screenshot.png` to `build/web-smoke/` (`--out` changes the folder). The
+`Web smoke` workflow (`.github/workflows/web-smoke.yml`, pygamine's reusable one, pinned to the
+submodule's tag) runs the same on pushes to `main` and on demand; it is not a required check
+and does not run on pull requests.
+
 Highrise's browser saves are JSON in localStorage under its own names. Native saves
 remain in SQLite; no developer database or save is included in the web bundle.
 For a browser playtest, build and merge buildings, close the tab without pressing ESC

@@ -81,6 +81,6 @@ def test_the_action_sounds_play_on_a_pool_channel_at_master_times_sfx_volume(
         assert channel is not None
         assert channel.get_busy()
         assert channel.get_volume() == pytest.approx(0.2, abs=0.01)
-    # The music and reserved channels are left alone.
+    # The reserved channels are left alone.
     assert not any(pygame.mixer.Channel(i).get_busy() for i in range(RESERVED_CHANNELS))
     pygame.mixer.stop()

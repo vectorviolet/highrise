@@ -305,20 +305,29 @@ def motion_steps_per_second(game, frames, frame_ms):
     return counts
 
 
-def test_the_browser_steps_motion_as_often_per_second_as_desktop(browser, monkeypatch):
+def test_the_browser_steps_motion_at_its_own_rate_per_second(browser, monkeypatch):
     web_game = boot()
-    fps = web_game.settings["window"]["fps"]
+    rate = web_game.settings["window"]["web_motion_fps"]
     web = motion_steps_per_second(web_game, WEB_FPS, 1000 / WEB_FPS)
     monkeypatch.setattr(sys, "platform", "win32")
+    fps = web_game.settings["window"]["fps"]
     desktop = motion_steps_per_second(boot(), fps, 1000 / fps)
-    # The desktop steps the buildings twice an update (the panel's and the world's own).
+    # The desktop steps the buildings twice an update (the panel's and the world's own), at its
+    # own cap; the browser steps the same way at `web_motion_fps` (they are separate settings:
+    # the desktop cap is the speed the game really ran at under pygamine 1.0, the browser's
+    # rate is what it has always run).
     assert desktop == {
         "buildings": 2 * fps,
         "clouds": fps,
         "transition_clouds": fps,
     }
-    for key, steps in desktop.items():
-        assert abs(web[key] - steps) <= 2, (key, web, desktop)
+    expected = {
+        "buildings": 2 * rate,
+        "clouds": rate,
+        "transition_clouds": rate,
+    }
+    for key, steps in expected.items():
+        assert abs(web[key] - steps) <= 2, (key, web, expected)
 
 
 def test_a_long_stall_does_not_make_the_browser_catch_up_for_ever(browser):
