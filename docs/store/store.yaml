@@ -187,3 +187,6 @@ description:
   - heading: Author
     blocks:
       - p: "Made by [{{author.name}}]({{author.url}}). Built with Claude Code as a coding assistant; game design, art direction, playtesting and review by me."
+  - heading: Support
+    blocks:
+      - p: "The game is free. If you enjoyed it, you can [buy me a coffee](https://buymeacoffee.com/umutcanekinci). Thank you for playing!"
