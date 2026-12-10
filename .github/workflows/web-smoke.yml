@@ -18,6 +18,6 @@ jobs:
     # The same ref after the @ and in pygamine-ref, so the workflow and the tool are one
     # version. Bump both with the submodule (the game's own pygamine must be this release or
     # newer, or the game never reports it is running).
-    uses: vectorviolet/pygamine/.github/workflows/web-smoke.yml@v1.1.0
+    uses: vectorviolet/pygamine/.github/workflows/web-smoke.yml@v2.0.0
     with:
-      pygamine-ref: v1.1.0
+      pygamine-ref: v2.0.0

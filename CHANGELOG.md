@@ -18,9 +18,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - In the day and night prototype the moon's path is 50 px higher (the sun's is unchanged), so its disc clears every tower and its glow clears every tower that isn't selected ([#88](https://github.com/vectorviolet/highrise/issues/88), [devlog](docs/devlog/2026-11-30-day-night-prototype.md)).
 - Updated to pygamine v1.1.0, whose exact frame pacer would have run the game about 8.5% faster than before (the old `Clock.tick(165)` really ran about 152 updates a second, and buildings and clouds move a fixed step per update). The desktop frame cap is now `window.fps: 152`, so buildings and clouds move at today's speed; payouts, the day/night cycle and the other timers use real time and are unchanged. The browser keeps its speed through the new `window.web_motion_fps: 165`. The music now streams through `pygame.mixer.music`; nothing in the game depended on its old channel.
+- Updated to pygamine v2.0.0: the game now uses `PanelLoader` (pygamine folded `PanelLoaderExt` into it) and the public `window_mode`. Nothing else the game uses was removed, and play is unchanged. The weekly store-drift and the `Web smoke` workflows follow the submodule to v2.0.0.
 
 ### Development
 
+- The tests fake a 2560x1600 desktop screen (`tests/conftest.py`): the one-pixel test window made pygamine 2.0.0 treat every picked window size as too big for the screen.
 - A `Web smoke` workflow (pygamine's reusable one) starts the web build in headless Chrome on pushes to `main` and on demand; it is not a required check. The weekly store-drift workflow follows the submodule to v1.1.0.
 - The source art of the cover-style buildings is now in the repo: `art/` has the 4x masters, the modular pieces, the generation prompts, the grass tile's source and the icon's cutouts, and `scripts/assemble_buildings.py --check` rebuilds the 44 building sprites from the pieces ([#126](https://github.com/vectorviolet/highrise/issues/126)). `art/` is never shipped.
 

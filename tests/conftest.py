@@ -20,6 +20,7 @@ import pygame
 import pytest
 
 from gameplay import day_night
+import pygamine.app.display
 from pygamine import AssetManager, Database, SaveStore
 from pygamine.util.localization import localization
 from util.paths import LANG_FOLDER
@@ -30,6 +31,14 @@ pygame.init()
 # set_resolution(); these tests construct game objects directly, with no
 # Application/Game involved, so they need their own.
 pygame.display.set_mode((1, 1))
+
+
+@pytest.fixture(autouse=True)
+def desktop_screen_size(monkeypatch):
+    """The module-level `set_mode((1, 1))` above makes pygame report a 1x1 screen, and
+    pygamine (#113) does not use a window size that doesn't fit the screen by WINDOW_MARGIN.
+    Tests that pick a window size need a real desktop's size, so Display reads this one."""
+    monkeypatch.setattr(pygamine.app.display, "query_screen_size", lambda: (2560, 1600))
 
 
 @pytest.fixture(autouse=True)

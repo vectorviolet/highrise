@@ -44,7 +44,7 @@ commits; a repo-wide reformat goes in its own commit, with its hash added to `.g
 ### YAML-driven UI
 
 All UI panels, buttons and layout are declared in `config/panels.yaml`. Python code never hard-codes
-widget positions or sizes for UI: use `PanelLoaderExt` and `panel_factory.py` to wire YAML to objects.
+widget positions or sizes for UI: use `PanelLoader` and `panel_factory.py` to wire YAML to objects.
 
 ### UI scale
 
