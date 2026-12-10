@@ -31,7 +31,7 @@ from pygamine import Application
 from pygamine import clamp01
 from pygamine import AssetManager
 from pygamine import packaged_data_dir
-from pygamine import PanelLoaderExt
+from pygamine import PanelLoader
 from pygamine import PanelManager
 from pygamine import SplashScreen, standard_splash_media
 from pygamine import Transform
@@ -475,7 +475,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         # Panels are laid out against the canvas as it is now, not the one the
         # Game started with.
         self.window_transform.size = self.size
-        loader = PanelLoaderExt(self.panel_manager, self.window_transform, self.assets)
+        loader = PanelLoader(self.panel_manager, self.window_transform, self.assets)
         # The UI scale reaches every panel object (size, font size, offsets) through
         # the loader; the game world above is not loaded through it, so it stays put.
         loader.scale = self.ui_scale / 100
@@ -1090,7 +1090,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             panel["window_mode_entry_text"].set_text(tr(key))
             return
         self.panel_manager["display_settings"]["window_mode_entry_text"].set_text(
-            tr(WINDOW_MODE_KEYS[self._window_mode])
+            tr(WINDOW_MODE_KEYS[self.window_mode])
         )
 
     def _play_buttons(self) -> list:

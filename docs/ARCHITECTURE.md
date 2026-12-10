@@ -18,7 +18,7 @@ src/gameplay/tiles/    Isometric tile and its geometry
 src/gameplay/clouds/   The drifting background clouds
 src/ui/                Info panel, cash display, odometer, floating texts, dust effect, task list, UI scale
 src/util/              Frozen-build resource paths
-src/pygamine/          Engine submodule (Application, PanelLoaderExt, Database, GameAudio, ...)
+src/pygamine/          Engine submodule (Application, PanelLoader, Database, GameAudio, ...)
 config/                YAML: assets, panels, settings, buildings, tasks, language files
 assets/                Images, sounds, fonts (every file listed in assets/SOURCES.yaml)
 art/                   Source art (masters, pieces, prompts) the sprites in assets/ are made from; never shipped (art/README.md)
@@ -43,7 +43,7 @@ effects, and ties them together; the pieces below don't import it, they get call
 ## Config-driven UI
 
 Panels, buttons and layout are written in `config/panels.yaml` and built by pygamine's
-`PanelLoaderExt`; Python code looks widgets up by name and never hard-codes UI positions or sizes.
+`PanelLoader`; Python code looks widgets up by name and never hard-codes UI positions or sizes.
 `config/assets.yaml` is the asset manifest (fonts, images, sounds by key). The DISPLAY page's UI scale
 is applied through the panel loader's scale and rebuilds the panels (`src/ui/ui_scale.py`), so code
 that needs a widget's size reads it from the built widget.
