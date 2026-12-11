@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] – 2026-12-11
+
 ### Added
 
 - New cover-style art for every building, booster and the board tile: 44 buildings (four ages: wood, brick, modern, glass, 11 levels each), 20 boosters and the summer grass tile, with a window mask for every building level (the night look's lit windows now follow them). Buildings have one orientation and no drawn outline; the door side is only saved. The Kenney building pieces, their recipes and the Hexagon Buildings and Isometric Landscape credits are gone. Old saves load as before ([#124](https://github.com/vectorviolet/highrise/issues/124), [devlog](docs/devlog/2026-12-05-cover-style-art.md)).
