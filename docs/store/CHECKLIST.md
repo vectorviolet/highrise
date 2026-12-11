@@ -12,7 +12,7 @@ run `uv run python scripts/gen_store.py gen`, then paste. The reasoning behind t
 | Short description or tagline | An isometric city-builder where same-level buildings merge 2048-style. |
 | Classification | Games |
 | Kind of project | HTML |
-| Release status | Released (as of 1.1.0) |
+| Release status | Released (as of 1.2.0) |
 | Platforms | Windows, macOS, Linux, Web |
 | Genre | Strategy, Puzzle |
 | Tags (max 10) | City Builder, Isometric, 2048, Casual, Relaxing, Idle, 2D, Singleplayer, Open Source |
