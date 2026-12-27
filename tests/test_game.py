@@ -253,6 +253,8 @@ def test_expand_does_nothing_at_max_size(assets):
     game.expand()
 
     assert (game.tilemap.row_count, game.tilemap.column_count) == (MAX_SIZE, MAX_SIZE)
+    assert game.player.money == 100_000
+    assert _spend_texts(game) == []
     assert game.audio.played == []
 
 
@@ -319,6 +321,18 @@ def test_create_building_does_nothing_when_unaffordable(assets):
     game.create_building()
 
     assert len(game.buildings) == 0
+    assert _spend_texts(game) == []
+
+
+def test_create_building_on_a_full_board_spends_nothing(assets):
+    game = make_game(assets, size=1, starting_money=100_000)
+    game.add_building(1, 1, 1)
+
+    game.create_building()
+
+    assert len(game.buildings) == 1
+    assert game.player.money == 100_000
+    assert game.audio.played == []
     assert _spend_texts(game) == []
 
 
@@ -486,6 +500,8 @@ def test_next_age_does_nothing_at_max_age(assets):
     game.next_age()
 
     assert game.buildings.age_number == game.buildings.max_age_number
+    assert game.player.money == 100_000_000
+    assert game.audio.played == []
 
 
 def _start_merge(game):
@@ -1550,6 +1566,8 @@ def test_create_booster_waits_for_the_unlock(assets):
 
     assert len(game.buildings) == 0
     assert game.player.money == 100_000
+    assert game.audio.played == []
+    assert _spend_texts(game) == []
 
 
 def test_a_new_booster_in_the_current_age_is_that_age(assets):
