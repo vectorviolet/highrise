@@ -19,7 +19,7 @@ links; a changed decision gets a new ADR that supersedes the old one.
 | [0004](0004-web-build.md) | Browser build using Chokepoint's pygbag recipe | Proposed | 2026-11-18 | #97, PR #102 |
 | [0005](0005-store-settings-as-data.md) | Store page settings as data, with a generated description and a drift check | Accepted | 2026-11-28 | #109, PR #110 |
 | [0006](0006-save-stores.md) | Two save stores and one save model | Accepted | 2026-12-27 | #3, PR #141 |
-| [0007](0007-game-session.md) | Game rules in GameSession | Accepted | 2026-12-28 | #3, PR #142 |
+| [0007](0007-game-session.md) | Game rules in GameSession | Accepted | 2026-12-28 | #3, PR #143 |
 <!-- index:end -->
 
 ## Adding an ADR

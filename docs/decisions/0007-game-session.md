@@ -1,9 +1,9 @@
 # 0007. Game rules in GameSession
-<!-- index | refs: #3, PR #142 -->
+<!-- index | refs: #3, PR #143 -->
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
-- **Issues / PRs:** [#3](https://github.com/vectorviolet/highrise/issues/3), [PR #142](https://github.com/vectorviolet/highrise/pull/142)
+- **Issues / PRs:** [#3](https://github.com/vectorviolet/highrise/issues/3), [PR #143](https://github.com/vectorviolet/highrise/pull/143)
 
 ## Context
 
