@@ -92,6 +92,7 @@ EXPECTED_BUTTON_COLORS = {
     "settings.display_settings_button": "blue_button",
     "settings.audio_settings_button": "blue_button",
     "settings.game_settings_button": "blue_button",
+    "settings.logs_button": "blue_button",
     "display_settings.ui_scale_reset_button": "blue_button",
     "game.expand_button": "blue_button",
 }

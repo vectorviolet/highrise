@@ -121,6 +121,7 @@ def make_panels() -> FakePanelManager:
                 "display_settings_button": FakeButton(),
                 "audio_settings_button": FakeButton(),
                 "game_settings_button": FakeButton(),
+                "logs_button": FakeButton(),
                 "settings_back_button": FakeButton(),
             },
             "display_settings": {

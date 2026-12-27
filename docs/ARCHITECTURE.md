@@ -9,8 +9,8 @@ agent-facing version of this tour.)
 ## Project layout
 
 ```
-__main__.py            Entry point: puts src/ and src/pygamine/ on sys.path, runs Game
-src/app/               Game (the top-level class), its event and save mixins, action sounds
+__main__.py            Entry point: puts src/ and src/pygamine/ on sys.path, starts the session log, runs Game
+src/app/               Game (the top-level class), its event and save mixins, action sounds, the session log
 src/domain/            Pure data (Player: money)
 src/gameplay/          Tilemap, tile selector, age tasks
 src/gameplay/buildings/  Building, the Buildings collection, boosters, sprites
@@ -33,12 +33,20 @@ other games that use it.
 
 ## Entry point and the Game class
 
-`__main__.py` creates `Game()` and calls `run()`. `Game` (`src/app/game.py`) extends
+`__main__.py` starts the session log, creates `Game()` and calls `run()`. `Game` (`src/app/game.py`) extends
 `pygamine.Application` plus two mixins: `GameEventsMixin` (`game_events.py`: routing mouse and key
 events to the panels and the board) and `WebPersistenceMixin` (`web_persistence.py`: browser
 saves and settings, delegating to `GamePersistenceMixin` in `game_persistence.py` for desktop-only
 SQLite save, settings and loading). `Game` itself builds the panels, owns the buildings, tasks, audio and
 effects, and ties them together; the pieces below don't import it, they get callbacks.
+
+The session log is pygamine's `logs` (`app/session_log.py`, called by both entry points before the
+window opens). `__main__.py` runs `main` through `logs.run_guarded`, so a crash is logged and shows one
+message box.
+The root `logging` logger goes to the session's file (`logs/` from source, the user-data folder in the
+packaged build; no file in the browser); the game logs the loaded save, New Game, opening and
+leaving the board, NEXT AGE and each saved setting at INFO. The Settings page's LOGS button is shown only
+when `logs.can_open_logs_folder()` (`Game._show_logs_button`).
 
 ## Config-driven UI
 

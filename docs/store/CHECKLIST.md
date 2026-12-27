@@ -72,7 +72,7 @@ Windows: run highrise.exe. The game isn't code-signed, so the first launch may s
 macOS: open Highrise.app. The app isn't signed, so macOS blocks the first launch: open System Settings > Privacy & Security, click Open Anyway next to Highrise, then Open.
 Linux: run ./highrise/highrise from the unzipped folder.
 
-Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder. Press CONTINUE to resume it.
+Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder. Press CONTINUE to resume it. If something goes wrong in the downloaded game, Settings > Logs opens the log files to send with a bug report.
 ```
 
 ## Screenshots

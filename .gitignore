@@ -68,6 +68,9 @@ cover/
 *.mo
 *.pot
 
+# Session logs of a source run (pygamine's logs)
+/logs/
+
 # Django stuff:
 *.log
 local_settings.py

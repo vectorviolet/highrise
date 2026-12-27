@@ -57,6 +57,16 @@ Grab a ready-to-play build for your OS from [itch.io](https://umutcanekinci.itch
 
 **Where your saves are.** The downloaded game keeps its save database in your user-data folder, so it survives an uninstall or an update: `%APPDATA%\VectorViolet\highrise\databases` on Windows, `~/Library/Application Support/VectorViolet/highrise/databases` on macOS, `~/.local/share/VectorViolet/highrise/databases` on Linux (`$XDG_DATA_HOME` if set). Running from source keeps it in a `databases/` folder in the project. Saves from older downloads are not moved over: they are in the `databases` folder inside the old game folder (`highrise\_internal\databases` in the Windows zip, inside the app bundle on macOS, `highrise/_internal/databases` on Linux); copy `database.db` into the new folder by hand if you want it. Installing over an old unzipped folder removes it.
 
+## Logs
+
+The game writes one log file per session and keeps the newest 10. After a crash it says where the log is, and Settings > **LOGS** opens the folder. If something goes wrong, send the log of that session along with your bug report.
+
+- Downloaded game: `%APPDATA%\VectorViolet\highrise\logs` on Windows, `~/Library/Application Support/VectorViolet/highrise/logs` on macOS, `~/.local/share/VectorViolet/highrise/logs` on Linux (`$XDG_DATA_HOME` if set).
+- Running from source: a `logs/` folder in the project.
+- Browser: no log files are written, and there is no LOGS button.
+
+The logs stay on your computer; nothing is uploaded. They can contain file paths, which may include your user name.
+
 ## Running from source
 
 Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/), which also installs the pygamine engine from its submodule.

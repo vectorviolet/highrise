@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 from collections.abc import Callable
+import logging
 import os
 from pathlib import Path
 from random import choice
@@ -26,6 +27,7 @@ from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
 from pygamine import ALPHA_BLIT
+from pygamine.app import logs
 from pygamine import web
 from pygamine import Application
 from pygamine import clamp01
@@ -54,10 +56,12 @@ from ui.money_format import format_money
 from ui.odometer import Odometer
 from ui.task_list import TaskRow, render_task_list
 from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES, step_ui_scale
-from util.paths import LANG_FOLDER, resource_path
+from util.paths import GAME_NAME, LANG_FOLDER, resource_path
 
 if TYPE_CHECKING:
     from pygamine import Database
+
+logger = logging.getLogger(__name__)
 
 # The browser presents this many frames a second (requestAnimationFrame follows the display).
 WEB_FPS = 60
@@ -183,7 +187,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         because `__init__` is at ruff's statement limit."""
         from pygamine import Database
 
-        directory = packaged_data_dir("highrise", "databases")
+        directory = packaged_data_dir(GAME_NAME, "databases")
         if directory is None:
             return Database("database")
         return Database("database", directory=directory)
@@ -364,6 +368,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.register_cursor()
 
         self.load_data()
+        logger.info("Save loaded: %s", self._describe_board())
         self.tile_selector.tilemap = self.tilemap
         self.add_objects()
 
@@ -397,6 +402,19 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if not shown:
             step = panel["sfx_volume_text"].rect.y - panel["music_volume_text"].rect.y
             for name in BELOW_MUSIC_OBJECTS:
+                panel[name].rect.y -= step
+
+    def _show_logs_button(self, shown: bool) -> None:
+        """The Settings page's LOGS button, only where the logs folder can be opened (a log
+        is being written, not on the web or Android). Without it the page keeps the shorter
+        panel and GO BACK moves up into its place."""
+        panel = self.panel_manager["settings"]
+        for name in ("settings_panel", "logs_button", "logs_button_text"):
+            panel[name].active = shown
+        panel["settings_panel_no_logs"].active = not shown
+        if not shown:
+            step = panel["logs_button"].rect.y - panel["game_settings_button"].rect.y
+            for name in ("settings_back_button", "settings_back_button_text"):
                 panel[name].rect.y -= step
 
     def add_objects(self) -> None:
@@ -489,6 +507,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         loader.register("scrolling_panel", make_scrolling_panel_factory(self.assets))
         loader.load("config/panels.yaml")
         self._show_music_controls(self.background_music_sound_path is not None)
+        self._show_logs_button(logs.can_open_logs_folder())
         self._apply_web_rows()
 
         panel = self.panel_manager["game"]
@@ -533,15 +552,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             )
         ]
         play_buttons = self._play_buttons()
-        settings_buttons = [
-            self.panel_manager["settings"][n]
-            for n in (
-                "display_settings_button",
-                "audio_settings_button",
-                "game_settings_button",
-                "settings_back_button",
-            )
-        ]
+        settings_buttons = self._settings_buttons()
         self.menu_controllers = {
             "menu": MenuController(menu_buttons, self.audio, switch_up, switch_down),
             "play": MenuController(play_buttons, self.audio, switch_up, switch_down),
@@ -597,6 +608,17 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
     def _tilemap(self) -> Tilemap:
         assert self.tilemap is not None, "tilemap not loaded yet"
         return self.tilemap
+
+    def _describe_board(self) -> str:
+        """The board in one line, for the session log."""
+        tilemap = self._tilemap
+        highest = max((b.level for b in self.buildings), default=0)
+        return (
+            f"age {self.buildings.age_number + 1}, "
+            f"{tilemap.row_count}x{tilemap.column_count} tiles, "
+            f"{len(self.buildings)} buildings, highest level {highest}, "
+            f"money {self.player.money}"
+        )
 
     def _board_is_full(self) -> bool:
         tilemap = self._tilemap
@@ -836,6 +858,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             if self.info_panel.is_active:
                 self.info_panel.close()
             else:
+                logger.info("Leaving the board, saving: %s", self._describe_board())
                 self.save_game()
                 self.open_panel("menu")
         elif panel in BACK_TARGETS:
@@ -951,6 +974,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         paid = self._spend(cost)
         assert paid
         self.set_age(self.buildings.age_number + 1)
+        logger.info("Next age: %s", self._describe_board())
         self.audio.play_sfx(self.action_sounds.next_age)
         self.request_autosave()
 
@@ -1011,8 +1035,11 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             ].reset()  # restart the scroll
         self.panel_manager.open_panel(tab)
         self.cloud_animation.create_clouds()
+        if tab == "game":
+            logger.info("Board opened: %s", self._describe_board())
 
     def new_game(self) -> None:
+        logger.info("New game: the saved board is deleted")
         self.delete_data()
         self.load_data()
         self.tile_selector.is_active = False
@@ -1093,6 +1120,18 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             tr(WINDOW_MODE_KEYS[self.window_mode])
         )
 
+    def _settings_buttons(self) -> list:
+        """The Settings page's buttons that are shown, top to bottom."""
+        panel = self.panel_manager["settings"]
+        names = (
+            "display_settings_button",
+            "audio_settings_button",
+            "game_settings_button",
+            "logs_button",
+            "settings_back_button",
+        )
+        return [panel[n] for n in names if panel[n].active]
+
     def _play_buttons(self) -> list:
         """The play menu's buttons that are shown (a hidden Continue is out of the keyboard
         navigation, its starting focus and its hover)."""
@@ -1141,6 +1180,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if ui_scale == self.ui_scale:
             return
         self.save_ui_scale(ui_scale)
+        logger.info("Setting saved: UI scale %s%%", ui_scale)
         self.ui_scale = ui_scale
         self.version_label.ui_scale = ui_scale / 100
         self.rebuild_panels()
@@ -1176,6 +1216,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if code not in localization.languages():
             raise KeyError(f"Unknown language '{code}'")
         self.save_language(code)
+        logger.info("Setting saved: language %s", code)
         localization.set_language(code)
 
     def cycle_language(self, delta: int) -> None:
@@ -1185,12 +1226,14 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
 
     def set_skip_intro(self, skip_intro: bool) -> None:
         self.save_skip_intro(skip_intro)
+        logger.info("Setting saved: skip intro %s", skip_intro)
         self.skip_intro = skip_intro
         self.set_skip_intro_label()
 
     def set_version_label(self, enabled: bool) -> None:
         """Saves and applies the version label's switch at once."""
         self.save_version_label(enabled)
+        logger.info("Setting saved: version label %s", enabled)
         self.version_label.enabled = enabled
         self.set_version_label_text()
 
