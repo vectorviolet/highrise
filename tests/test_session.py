@@ -244,3 +244,11 @@ def test_an_applied_save_holds_its_values_to_what_a_building_can_have():
     (building,) = session.buildings
     assert (building.level, building.income_fraction) == (10, 0.0)
     assert building.door_side is not None
+
+
+def test_an_age_beyond_the_last_is_ignored():
+    session = make_session()
+
+    session.buildings.set_age(session.buildings.max_age_number + 1)
+
+    assert session.buildings.age_number == 0
