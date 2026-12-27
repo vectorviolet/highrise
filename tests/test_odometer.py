@@ -226,23 +226,23 @@ def game(monkeypatch) -> Game:
 
 
 def test_a_money_change_rolls_in_the_direction_of_the_change(game):
-    game.player.money = 5000
+    game.session.player.money = 5000
     game.odometer.snap("5,000$")
-    game.player.earn(1)
+    game.session.player.earn(1)
     assert game.odometer.text == "5,001$"
     assert rolling_chars(game.odometer) == [("0", "1")]
 
-    game.player.spend(2)
+    game.session.player.spend(2)
     assert game.odometer.text == "4,999$"
     assert [s.direction for s in game.odometer._slots if s.direction] == [-1] * 4
 
 
 def test_the_odometer_owns_the_text_and_the_widget_is_only_layout(game):
-    game.player.money = 1000
+    game.session.player.money = 1000
     money_text = game.panel_manager["game"]["money_text"]
     layout = money_text.text
 
-    game.player.earn(234)
+    game.session.player.earn(234)
 
     assert game.odometer.text == "1,234$"
     assert not money_text.active
@@ -251,16 +251,16 @@ def test_the_odometer_owns_the_text_and_the_widget_is_only_layout(game):
 
 
 def test_a_new_session_and_a_language_change_snap_without_rolling(game):
-    game.player.money = 1234567
+    game.session.player.money = 1234567
     game.new_game()
     assert not game.odometer.is_rolling(pygame.time.get_ticks())
-    assert game.odometer.text == f"{game.player.money:,}$"
+    assert game.odometer.text == f"{game.session.player.money:,}$"
 
-    game.player.earn(1_000_000)
+    game.session.player.earn(1_000_000)
     localization.set_language("tr")
     game._on_language_changed("tr")
 
-    assert game.odometer.text == f"{game.player.money:,}$".replace(",", ".")
+    assert game.odometer.text == f"{game.session.player.money:,}$".replace(",", ".")
     assert not game.odometer.is_rolling(pygame.time.get_ticks())
 
 
@@ -373,7 +373,7 @@ def test_a_short_text_is_not_scaled(odometer):
 def test_big_amounts_never_cover_the_coin(game, ui_scale):
     game.ui_scale = ui_scale
     game.rebuild_panels()
-    game.player.money = 100_000_000
+    game.session.player.money = 100_000_000
     hud = game.panel_manager["game"]
     surface = pygame.Surface(game.window.get_size(), pygame.SRCALPHA)
 

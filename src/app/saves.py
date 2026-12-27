@@ -1,8 +1,8 @@
 """What a save holds, the interface of the two places it is kept (`SqliteSaves` on desktop,
 `BrowserSaves` in the browser) and the checks a loaded value goes through.
 
-A store reads and writes; it never touches `Game`. `Game` applies a `SaveData` to its objects
-and builds one from them.
+A store reads and writes; it never touches `Game`. `GameSession` applies a `SaveData` to the
+board and builds one from it; `Game` adds the volumes.
 """
 
 import logging

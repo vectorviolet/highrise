@@ -88,7 +88,7 @@ def test_async_run_initializes_world_and_releases_language_listener(
     calls = []
 
     async def loop(game):
-        assert game.tilemap is not None
+        assert game.session.tilemap is not None
         assert game.panel_manager.current_panel == "menu"
         assert game._panels_built
         calls.append(game)
@@ -104,11 +104,11 @@ def test_async_run_initializes_world_and_releases_language_listener(
 
 def test_save_survives_new_game_instance_and_keeps_all_fields(browser):
     game = boot()
-    game.buildings.age_number = 1
-    game.add_building(3, 1, 1, "right", income_fraction=0.35)
-    game.add_building(2, 2, 2, "left", booster=True)
-    game.player.money = 4321
-    game.tasks.restore({0}, True)
+    game.session.buildings.age_number = 1
+    game.session.add_building(3, 1, 1, "right", income_fraction=0.35)
+    game.session.add_building(2, 2, 2, "left", booster=True)
+    game.session.player.money = 4321
+    game.session.tasks.restore({0}, True)
     game.save_game()
     game.saves.save_language("tr")
     game.saves.save_ui_scale(90)
@@ -120,16 +120,16 @@ def test_save_survives_new_game_instance_and_keeps_all_fields(browser):
     _assert_the_saved_session(restored)
     restored.new_game()
     fresh = boot()
-    assert fresh.player.money == fresh.starting_money
-    assert not fresh.buildings
+    assert fresh.session.player.money == fresh.starting_money
+    assert not fresh.session.buildings
     assert fresh.saves.load_settings().language == "tr"
     assert fresh.audio.master_volume() == pytest.approx(0.4)
 
 
 def _assert_the_saved_session(restored) -> None:
     """Every field test_save_survives_... saved."""
-    assert restored.player.money == 4321
-    assert restored.buildings.age_number == 1
+    assert restored.session.player.money == 4321
+    assert restored.session.buildings.age_number == 1
     assert [
         (
             b.level,
@@ -138,11 +138,11 @@ def _assert_the_saved_session(restored) -> None:
             b.is_booster,
             b.income_fraction,
         )
-        for b in restored.buildings
+        for b in restored.session.buildings
     ] == [(3, 1, 1, False, 0.35), (2, 2, 2, True, 0.0)]
-    assert restored.buildings[0].door_side == "right"
-    assert restored.tasks.done == {0}
-    assert restored.tasks.boost_unlocked
+    assert restored.session.buildings[0].door_side == "right"
+    assert restored.session.tasks.done == {0}
+    assert restored.session.tasks.boost_unlocked
     assert restored.ui_scale == 90
     assert restored.saves.load_settings().language == "tr"
     assert restored.audio.master_volume() == pytest.approx(0.4)
@@ -159,7 +159,9 @@ def test_exit_and_escape_stay_in_browser(browser):
     assert game.panel_manager.current_panel == "menu"
     game.on_exit_request()
     assert game.panel_manager.current_panel == "thanks"
-    game.handle_thanks_events(pygame.event.Event(pygame.KEYUP, key=pygame.K_RETURN))
+    game.events.handle_thanks_events(
+        pygame.event.Event(pygame.KEYUP, key=pygame.K_RETURN)
+    )
     browser.open.assert_called_once_with(
         "https://umutcanekinci.itch.io/highrise", "_blank"
     )
@@ -192,20 +194,20 @@ def test_hidden_desktop_rows_cannot_be_clicked_and_stay_hidden_after_rebuild(bro
 
 def test_leaving_board_mid_merge_saves_finished_result_for_reload(browser):
     game = boot()
-    game.add_building(1, 1, 1, "left", income_fraction=0.7)
-    game.add_building(1, 1, 2, "right", income_fraction=0.8)
+    game.session.add_building(1, 1, 1, "left", income_fraction=0.7)
+    game.session.add_building(1, 1, 2, "right", income_fraction=0.8)
     game.open_panel("game")
     game.move_buildings("left")
-    assert game.buildings.is_busy()
+    assert game.session.buildings.is_busy()
     game.on_exit_request()
     assert game.panel_manager.current_panel == "menu"
     restored = boot()
-    assert len(restored.buildings) == 1
-    building = restored.buildings[0]
+    assert len(restored.session.buildings) == 1
+    building = restored.session.buildings[0]
     assert building.level == 2
     assert building.income_fraction == pytest.approx(0.5)
-    assert restored.player.money == game.starting_money + 1
-    assert not restored.buildings.is_busy()
+    assert restored.session.player.money == game.starting_money + 1
+    assert not restored.session.buildings.is_busy()
 
 
 def test_thanks_clears_old_frame_pixels(browser):
@@ -282,15 +284,15 @@ def test_leaving_fullscreen_with_the_browsers_own_escape_updates_the_display_pag
 
 def test_empty_expanded_board_can_continue_after_reload(browser):
     game = boot()
-    game.player.money = 10000
+    game.session.player.money = 10000
     game.expand()
     game.save_game()
     restored = boot()
     assert restored.has_save_data()
     restored.play()
     assert restored.panel_manager.current_panel == "play"
-    assert restored.tilemap.row_count == 3
-    assert restored.player.money == game.player.money
+    assert restored.session.tilemap.row_count == 3
+    assert restored.session.player.money == game.session.player.money
 
 
 def motion_steps_per_second(game, frames, frame_ms):
@@ -300,7 +302,7 @@ def motion_steps_per_second(game, frames, frame_ms):
     game.clock = Mock(get_time=lambda: frame_ms)
     counts = {"buildings": 0, "clouds": 0, "transition_clouds": 0}
     for key, owner in (
-        ("buildings", game.buildings),
+        ("buildings", game.session.buildings),
         ("clouds", game.panel_manager["game"]["clouds"]),
         ("transition_clouds", game.cloud_animation),
     ):
@@ -354,7 +356,7 @@ def test_unreadable_save_is_kept_until_an_explicit_new_game(browser, raw, caplog
     assert "unreadable" in caplog.text
     assert restored.saves.save_is_invalid
     game_notice(restored, "storage.invalid_save")
-    assert not restored.buildings
+    assert not restored.session.buildings
     assert restored.has_save_data()
     restored.play()
     assert restored.panel_manager.current_panel == "play"
@@ -388,14 +390,19 @@ def test_damaged_values_are_held_to_valid_ones_before_the_board_changes(browser)
         {"master_volume": None, "music_volume": "bad", "sfx_volume": []}
     )
     restored = boot()
-    assert restored.buildings.age_number == restored.buildings.max_age_number
-    assert restored.tilemap.row_count == restored.max_size
-    assert restored.player.money == restored.starting_money
-    assert [(b.tile.row_number, b.tile.column_number) for b in restored.buildings] == [
+    assert (
+        restored.session.buildings.age_number
+        == restored.session.buildings.max_age_number
+    )
+    assert restored.session.tilemap.row_count == restored.session.max_size
+    assert restored.session.player.money == restored.starting_money
+    assert [
+        (b.tile.row_number, b.tile.column_number) for b in restored.session.buildings
+    ] == [
         (1, 1),
         (2, 2),
     ]
-    assert restored.buildings[1].level == restored.max_building_level
+    assert restored.session.buildings[1].level == restored.session.max_building_level
     assert restored.audio.master_volume() == 1.0
     assert restored.audio.music_volume() == restored.default_music_volume
     assert restored.audio.sfx_volume() == restored.default_sfx_volume
@@ -403,7 +410,7 @@ def test_damaged_values_are_held_to_valid_ones_before_the_board_changes(browser)
 
 def test_bad_task_indices_are_dropped_and_the_good_one_kept(browser):
     boot().saves.board_store.save({"tasks_done": [0, "bad", {}, None, True, -1, 999]})
-    assert boot().tasks.done == {0}
+    assert boot().session.tasks.done == {0}
 
 
 def test_corrupt_settings_are_logged_and_the_game_still_starts(browser, caplog):
@@ -429,9 +436,9 @@ def test_board_changes_save_after_a_short_wait(browser, monkeypatch):
     now["t"] += AUTOSAVE_DELAY_MS
     game.update()
     assert len(json.loads(stored(browser))["buildings"]) == 2
-    building = game.buildings[0]
+    building = game.session.buildings[0]
     game.info_panel.building = building
-    game._sell(building)
+    game.events._sell(building)
     now["t"] += AUTOSAVE_DELAY_MS
     game.update()
     assert len(json.loads(stored(browser))["buildings"]) == 1
@@ -441,18 +448,18 @@ def test_autosave_waits_for_a_merge_to_finish(browser, monkeypatch):
     now = {"t": 10_000}
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
     game = boot()
-    game.add_building(1, 1, 1, "left")
-    game.add_building(1, 1, 2, "right")
+    game.session.add_building(1, 1, 1, "left")
+    game.session.add_building(1, 1, 2, "right")
     game.open_panel("game")
     game.move_buildings("left")
     game.request_autosave()
     now["t"] += AUTOSAVE_DELAY_MS
-    assert game.buildings.is_busy()
+    assert game.session.buildings.is_busy()
     game._autosave_if_due()
     assert stored(browser) is None
     for _ in range(600):
         game.update()
-        if not game.buildings.is_busy():
+        if not game.session.buildings.is_busy():
             break
     game.update()
     assert [b["level"] for b in json.loads(stored(browser))["buildings"]] == [2]
@@ -469,14 +476,14 @@ def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monke
     now = {"t": 10_000}
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
     game = boot()
-    game.add_building(1, 1, 1, "left")
+    game.session.add_building(1, 1, 1, "left")
     game.save_game()
     before = stored(browser)
     original = browser.localStorage.setItem
     monkeypatch.setattr(
         browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
     )
-    game.player.money += 5
+    game.session.player.money += 5
     game.save_game()
     assert stored(browser) == before
     game_notice(game, "storage.unavailable")
@@ -488,7 +495,7 @@ def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monke
     monkeypatch.setattr(
         browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
     )
-    game.player.money += 1
+    game.session.player.money += 1
     game.save_game()  # a new failure is news again, at once
     game.update()
     shown.assert_called_once()
@@ -516,7 +523,7 @@ def _assert_repeated_only_after_a_minute(game, shown, now) -> None:
 def _assert_the_warning_stopped(browser, game, shown, now) -> None:
     """Once a save works again the warning is gone and is not repeated."""
     game.save_game()  # works: nothing applies any more
-    assert json.loads(stored(browser))["money"] == game.player.money
+    assert json.loads(stored(browser))["money"] == game.session.player.money
     game.update()
     now["t"] += STORAGE_NOTICE_REPEAT_MS
     game.save_game()
@@ -596,10 +603,10 @@ def test_idle_income_is_saved_by_the_periodic_check(browser, monkeypatch):
     game.open_panel("game")
     game.update()
     assert stored(browser) is None  # nothing changed: no write
-    game.player.money += 77  # a payout: nobody asked for a save
+    game.session.player.money += 77  # a payout: nobody asked for a save
     now["t"] += AUTOSAVE_INTERVAL_MS
     game.update()
-    assert json.loads(stored(browser))["money"] == game.player.money
+    assert json.loads(stored(browser))["money"] == game.session.player.money
     writes = Mock(wraps=game.saves.board_store.save)
     monkeypatch.setattr(game.saves.board_store, "save", writes)
     now["t"] += AUTOSAVE_INTERVAL_MS
@@ -611,12 +618,12 @@ def test_a_move_without_a_merge_is_saved(browser, monkeypatch):
     now = {"t": 10_000}
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
     game = boot()
-    game.add_building(1, 1, 1, "left")
+    game.session.add_building(1, 1, 1, "left")
     game.open_panel("game")
     game.move_buildings("right")
     for _ in range(600):
         game.update()
-        if not game.buildings.is_busy():
+        if not game.session.buildings.is_busy():
             break
     now["t"] += AUTOSAVE_DELAY_MS
     game.update()
@@ -640,7 +647,7 @@ def test_blocked_storage_shows_the_notice_even_though_saving_seems_to_work(
     game = boot()
     game_notice(game, "storage.unavailable")
     game.save_game()  # SaveStore keeps it in memory: the read-back matches
-    assert game.saves.board_store.load()["money"] == game.player.money
+    assert game.saves.board_store.load()["money"] == game.session.player.money
 
 
 def test_a_new_game_does_not_read_the_stored_settings_again(browser, monkeypatch):

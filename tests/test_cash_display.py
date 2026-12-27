@@ -42,7 +42,7 @@ def test_the_cash_display_lines_up_with_the_buttons(game, ui_scale):
 def test_a_large_amount_fits_inside_the_plate_and_clear_of_the_coin(game, ui_scale):
     game.ui_scale = ui_scale
     game.rebuild_panels()
-    game.player.money = 999_999_999
+    game.session.player.money = 999_999_999
     panel = hud(game)
 
     text, plate, icon = (
@@ -66,8 +66,8 @@ def test_the_text_is_light(game):
 def test_a_spend_text_lines_up_with_the_amount_and_stays_on_screen(game, ui_scale):
     game.ui_scale = ui_scale
     game.rebuild_panels()
-    game.player.money = 100_000
-    game._spend(500)
+    game.session.player.money = 100_000
+    game._show_spend(500)
     (text,) = game.floating_texts.texts
     panel = hud(game)
 

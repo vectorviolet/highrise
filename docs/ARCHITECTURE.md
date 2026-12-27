@@ -10,9 +10,9 @@ agent-facing version of this tour.)
 
 ```
 __main__.py            Entry point: puts src/ and src/pygamine/ on sys.path, starts the session log, runs Game
-src/app/               Game (the top-level class), its event mixin, the save stores, action sounds, the session log
+src/app/               Game (the top-level class), its event handlers, the save stores, action sounds, the session log
 src/domain/            Pure data (Player: money)
-src/gameplay/          Tilemap, tile selector, age tasks
+src/gameplay/          The game session (rules), tilemap, tile selector, age tasks
 src/gameplay/buildings/  Building, the Buildings collection, boosters, sprites
 src/gameplay/tiles/    Isometric tile and its geometry
 src/gameplay/clouds/   The drifting background clouds
@@ -34,10 +34,15 @@ other games that use it.
 ## Entry point and the Game class
 
 `__main__.py` starts the session log, creates `Game()` and calls `run()`. `Game` (`src/app/game.py`) extends
-`pygamine.Application` plus one mixin, `GameEventsMixin` (`game_events.py`: routing mouse and key
-events to the panels and the board). `Game` itself builds the panels, owns the buildings, tasks, audio and
-effects, applies and builds the saved game, and ties them together; the pieces below don't import it,
-they get callbacks.
+`pygamine.Application`. `Game` builds the panels, owns the session, audio and effects, loads and saves,
+and ties them together; the pieces below don't import it, they get callbacks or a protocol of what
+they use.
+
+The rules of the game belong to `GameSession` (`src/gameplay/session.py`, `Game.session`): it owns
+the player, the board and the age tasks, and buying, expanding, NEXT AGE, moving, selling, payouts
+and applying a save. It plays no sound and knows no panel: a rule reports what happened and `Game`
+gives the feedback ([ADR 0007](decisions/0007-game-session.md)). The menu, play and board clicks and
+keys are handled by `GameEvents` (`game_events.py`, `Game.events`).
 
 The four Settings pages belong to `SettingsScreens` (`settings_screens.py`, `Game.settings_screens`):
 their clicks, setters, labels and the volumes Cancel goes back to. `Game` keeps the values and the
@@ -88,13 +93,14 @@ and their sprites are the `boosterN.png` files of each age.
 
 `config/tasks.yaml` gives each age but the last two or three tasks (own a building of a level, earn
 so much per second, have boosted buildings) and the NEXT AGE cost factor. `AgeTasks`
-(`src/gameplay/tasks.py`, `Game.tasks`) measures them every frame, keeps the done ones, and unlocks
+(`src/gameplay/tasks.py`, `GameSession.tasks`) measures them every frame, keeps the done ones, and unlocks
 BOOST when the first age's tasks are done. The checklist over the NEXT AGE button is
 `src/ui/task_list.py`.
 
 ## Money, feedback and effects
 
-Spending goes through `Game._spend` and income through `Game._on_building_payout`, so the cash
+`GameSession` changes the money and reports it: `Game._show_spend` floats what a rule cost and
+`Game._on_building_payout` shows what a payout paid, so the cash
 display (`src/ui/cash_display.py`, with a rolling-digit `Odometer`) and the floating "+X$" texts
 (`src/ui/floating_text.py`) always agree. Selling plays a dust burst (`src/ui/dust_effect.py`).
 The info panel (`src/ui/info_panel.py`) shows the selected building at the window's right edge.
@@ -109,8 +115,9 @@ tables are created on first run and older ones are migrated (the added columns a
 
 `Game.saves` is one of two stores with one interface, the `Saves` protocol in `app/saves.py`:
 `SqliteSaves`, or `BrowserSaves` in the browser. A store reads and writes a `SaveData` and the
-settings, and never touches `Game`: `Game.load_data` applies a `SaveData` to its objects (with the
-checks on each building) and `Game.save_game` builds one. See
+settings, and never touches `Game`: `Game.load_data` applies a `SaveData`
+(`GameSession.apply_save`, with the checks on each building, plus the volumes) and `Game.save_game`
+builds one. See
 [ADR 0006](decisions/0006-save-stores.md). Leaving the board for the menu saves, and saving first finishes pending
 merges. [ADR 0002](decisions/0002-settings-table.md) explains the separate settings table. The file is in `databases/` next to the project when run from source and in the per-user data folder (`%APPDATA%\VectorViolet\highrise\databases` on Windows) in the packaged build ([ADR 0003](decisions/0003-saves-in-the-user-data-folder.md)).
 

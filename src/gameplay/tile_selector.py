@@ -1,13 +1,23 @@
 from gameplay.buildings.building import Building, Buildings
+from gameplay.tilemap import Tilemap
 from gameplay.tiles.tile import Tile
 
 
 class TileSelector:
-    def __init__(self, tilemap, mouse, buildings: Buildings) -> None:
-        self.tilemap = tilemap
+    def __init__(self, tilemap: Tilemap | None, mouse, buildings: Buildings) -> None:
+        self._tilemap = tilemap
         self.mouse = mouse
         self.buildings = buildings
         self.is_active = False
+
+    @property
+    def tilemap(self) -> Tilemap:
+        assert self._tilemap is not None, "tilemap not loaded yet"
+        return self._tilemap
+
+    @tilemap.setter
+    def tilemap(self, tilemap: Tilemap) -> None:
+        self._tilemap = tilemap
 
     def update_selection(self) -> None:
         hovered = self.get_hovered_tile()

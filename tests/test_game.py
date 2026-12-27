@@ -1,8 +1,8 @@
 """Game itself (app/game.py) -- constructing a real Game() needs the full
 YAML panel/asset/tilemap stack for no benefit here (same reasoning
-test_game_events.py already established for its mixin). These build a bare Game instance via object.__new__(Game), which
+test_game_events.py already established for its handlers). These build a bare Game instance via object.__new__(Game), which
 skips __init__ entirely, then attach only what the method under test
-touches -- real Player/Buildings/Tilemap where the game logic itself is
+touches -- a real GameSession where the game logic itself is
 under test, small fakes for pure UI/plumbing (panel_manager, audio, ...).
 """
 
@@ -15,16 +15,17 @@ import pytest
 import yaml
 
 from app.action_sounds import ActionSounds
+from app.game_events import GameEvents
 from app.game import CURSOR_HOTSPOT, CURSOR_STATE, Game
 from app.settings_screens import SettingsScreens, format_volume
-from app.saves import BuildingRecord, GameSettings, Volumes
+from app.saves import BuildingRecord, GameSettings, SaveData, Volumes
 from app.sqlite_saves import SqliteSaves
-from domain.player import Player
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings import sprites
 from gameplay.buildings.building import AGES, Building, Buildings
 from gameplay.day_night import START_TIME, STEP, DayNight
-from gameplay.tasks import AgeTasks, TasksConfig
+from gameplay.session import GameSession
+from gameplay.tasks import TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
 from pygamine import Database, PanelManager, TextObject, Transform, VersionLabel
@@ -169,8 +170,6 @@ def _attach_fakes(game, assets) -> None:
 def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     game = object.__new__(Game)
     game.assets = assets
-    game.player = Player()
-    game.player.money = starting_money
     game.day_night = None
     game.odometer = Odometer(250)
     game.shown_money = starting_money
@@ -179,28 +178,33 @@ def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
         FloatingTextConfig.from_dict(settings["floating_text"]),
         str(assets.font_path("titillium_black")),
     )
-    game.buildings = Buildings(
+    buildings = Buildings(
         on_merge=game._on_buildings_merged,
         on_payout=game._on_building_payout,
         boosters=BoosterConfig.load(AGES),
     )
-    game.tasks = AgeTasks(
-        TasksConfig.load(AGES, MAX_BUILDING_LEVEL, max_size**2), game.buildings, AGES
+    game.session = GameSession(
+        buildings,
+        TasksConfig.load(AGES, MAX_BUILDING_LEVEL, max_size**2),
+        max_size=max_size,
+        max_building_level=MAX_BUILDING_LEVEL,
     )
-    game.tasks.unlock_boost()
-    game.tilemap = Tilemap(size, max_size)
-    game.max_size = max_size
-    game.max_building_level = MAX_BUILDING_LEVEL
+    game.session.player.money = starting_money
+    game.session.tasks.unlock_boost()
+    game.session.tilemap = Tilemap(size, max_size)
     game.starting_money = starting_money
     # Nothing touches the disk until it loads or saves.
     game.saves = SqliteSaves(Database("database"), starting_money, Volumes(0.5, 0.5))
-    game.tile_selector = SimpleNamespace(is_active=False, tilemap=game.tilemap)
+    game.tile_selector = SimpleNamespace(is_active=False, tilemap=game.session.tilemap)
     _attach_fakes(game, assets)
     game.action_sounds = ActionSounds.from_config(settings["action_sounds"], assets)
     game.sell_effect = DustBursts(DustConfig.from_dict(settings["sell_effect"]))
     game.default_music_volume = game.default_sfx_volume = 0.5
     game.background_music_sound_path = assets.sound_path("bg")
-    game.settings_screens = SettingsScreens(game, game._clicked, game._activate)
+    game.events = GameEvents(game)
+    game.settings_screens = SettingsScreens(
+        game, game.events.clicked, game.events.activate
+    )
     game.update_button_texts = Spy()
     game.skip_intro = False
     game.ui_scale = DEFAULT_UI_SCALE
@@ -232,17 +236,17 @@ def _spend_texts(game: Game) -> list[str]:
 
 def test_expand_grows_the_map_and_relocates_building_tiles(assets):
     game = make_game(assets, size=3, starting_money=100_000)
-    tile = game.tilemap[1][1]
+    tile = game.session.tilemap[1][1]
     building = Building(1, 0, tile, door_side="left", on_payout=None)
-    game.buildings.append(building)
-    cost = game.tilemap.get_expand_cost()
+    game.session.buildings.append(building)
+    cost = game.session.tilemap.get_expand_cost()
 
     game.expand()
 
     assert _spend_texts(game) == [f"-{format_money(cost)}"]
-    assert (game.tilemap.row_count, game.tilemap.column_count) == (4, 4)
+    assert (game.session.tilemap.row_count, game.session.tilemap.column_count) == (4, 4)
     # Same logical (row, col) on the new, bigger grid -- a fresh Tile object.
-    assert building.tile is game.tilemap[1][1]
+    assert building.tile is game.session.tilemap[1][1]
     assert len(game.update_button_texts.calls) == 1
     assert game.audio.played == [game.click_sound_path]
 
@@ -252,8 +256,11 @@ def test_expand_does_nothing_at_max_size(assets):
 
     game.expand()
 
-    assert (game.tilemap.row_count, game.tilemap.column_count) == (MAX_SIZE, MAX_SIZE)
-    assert game.player.money == 100_000
+    assert (game.session.tilemap.row_count, game.session.tilemap.column_count) == (
+        MAX_SIZE,
+        MAX_SIZE,
+    )
+    assert game.session.player.money == 100_000
     assert _spend_texts(game) == []
     assert game.audio.played == []
 
@@ -263,21 +270,12 @@ def test_expand_does_nothing_when_unaffordable(assets):
 
     game.expand()
 
-    assert (game.tilemap.row_count, game.tilemap.column_count) == (3, 3)
-    assert game.player.money == 0
+    assert (game.session.tilemap.row_count, game.session.tilemap.column_count) == (3, 3)
+    assert game.session.player.money == 0
     assert _spend_texts(game) == []
 
 
-# ── add_building ─────────────────────────────────────────────────────────────
-
-
-def test_add_building_appends_and_sorts_by_column(assets):
-    game = make_game(assets, size=3)
-
-    game.add_building(1, 1, 3)
-    game.add_building(2, 1, 1)
-
-    assert [b.tile.column_number for b in game.buildings] == [1, 3]
+# ── create_building ──────────────────────────────────────────────────────────
 
 
 def _use_real_button_texts(game) -> None:
@@ -287,32 +285,35 @@ def _use_real_button_texts(game) -> None:
     game.update_button_texts = Game.update_button_texts.__get__(game)
 
 
-def test_add_building_marks_tiles_full_once_the_grid_is_saturated(assets):
+def test_a_build_that_fills_the_grid_marks_tiles_full(assets):
     game = make_game(assets, size=1)  # a single tile
     _use_real_button_texts(game)
 
-    game.add_building(1, 1, 1)
+    game.create_building()
 
     assert game.panel_manager["game"]["build_button_text"].text == "TILES FULL"
 
 
-# ── create_building ──────────────────────────────────────────────────────────
-
-
 def test_create_building_places_on_an_empty_tile_and_spends_money(assets, monkeypatch):
     game = make_game(assets, size=2, starting_money=100_000)
-    monkeypatch.setattr("app.game.choice", lambda seq: sorted(seq)[0])
+    monkeypatch.setattr("gameplay.session.choice", lambda seq: sorted(seq)[0])
 
     game.create_building()
 
-    assert len(game.buildings) == 1
-    assert game.buildings[0].tile.row_number, game.buildings[0].tile.column_number == (
+    assert len(game.session.buildings) == 1
+    assert game.session.buildings[0].tile.row_number, game.session.buildings[
+        0
+    ].tile.column_number == (
         1,
         1,
     )
-    assert game.player.money == 100_000 - game.buildings.get_build_cost()
+    assert (
+        game.session.player.money == 100_000 - game.session.buildings.get_build_cost()
+    )
     assert game.audio.played == [game.action_sounds.build(0)]
-    assert _spend_texts(game) == [f"-{format_money(game.buildings.get_build_cost())}"]
+    assert _spend_texts(game) == [
+        f"-{format_money(game.session.buildings.get_build_cost())}"
+    ]
 
 
 def test_create_building_does_nothing_when_unaffordable(assets):
@@ -320,18 +321,18 @@ def test_create_building_does_nothing_when_unaffordable(assets):
 
     game.create_building()
 
-    assert len(game.buildings) == 0
+    assert len(game.session.buildings) == 0
     assert _spend_texts(game) == []
 
 
 def test_create_building_on_a_full_board_spends_nothing(assets):
     game = make_game(assets, size=1, starting_money=100_000)
-    game.add_building(1, 1, 1)
+    game.session.add_building(1, 1, 1)
 
     game.create_building()
 
-    assert len(game.buildings) == 1
-    assert game.player.money == 100_000
+    assert len(game.session.buildings) == 1
+    assert game.session.player.money == 100_000
     assert game.audio.played == []
     assert _spend_texts(game) == []
 
@@ -339,34 +340,16 @@ def test_create_building_on_a_full_board_spends_nothing(assets):
 # ── age progression ──────────────────────────────────────────────────────────
 
 
-def test_set_age_within_range_updates_buildings_and_button_texts(assets):
-    game = make_game(assets, size=3)
-
-    game.set_age(1)
-
-    assert game.buildings.age_number == 1
-    assert len(game.update_button_texts.calls) == 1
-
-
-def test_set_age_beyond_max_is_a_no_op(assets):
-    game = make_game(assets, size=3)
-    beyond_max = game.buildings.max_age_number + 1
-
-    game.set_age(beyond_max)
-
-    assert game.buildings.age_number == 0
-
-
 def _finish_the_tasks(game: Game) -> None:
     """Marks every task of the current age done (for tests that need NEXT AGE to work)."""
-    tasks = game.tasks
+    tasks = game.session.tasks
     tasks.restore(set(range(len(tasks.tasks))), tasks.boost_unlocked)
 
 
 def _meet_the_first_age_tasks(game: Game) -> None:
     """Level 3 buildings, four of them: a level 3 building and 4 x 5 = 20 $/sec."""
     for column in range(1, 5):
-        game.add_building(3, 1, column)
+        game.session.add_building(3, 1, column)
 
 
 def test_next_age_advances_and_spends_money(assets):
@@ -375,18 +358,19 @@ def test_next_age_advances_and_spends_money(assets):
 
     game.next_age()
 
-    assert game.buildings.age_number == 1
-    assert game.tasks.age_number == game.buildings.age_number == 1
+    assert game.session.buildings.age_number == 1
+    assert game.session.tasks.age_number == game.session.buildings.age_number == 1
+    assert game.update_button_texts.calls
     assert game.audio.played == [game.action_sounds.next_age]
     assert _spend_texts(game) == [f"-{format_money(500)}"]
-    assert game.player.money == 100_000 - 500
+    assert game.session.player.money == 100_000 - 500
 
 
 def test_next_age_costs_age_plus_one_times_500(assets):
     game = make_game(assets, size=4, starting_money=100_000)
-    game.buildings.age_number = 2
+    game.session.buildings.age_number = 2
 
-    assert game.tasks.next_age_cost() == 1500
+    assert game.session.tasks.next_age_cost() == 1500
 
 
 def test_next_age_does_nothing_when_unaffordable(assets):
@@ -395,19 +379,19 @@ def test_next_age_does_nothing_when_unaffordable(assets):
 
     game.next_age()
 
-    assert game.buildings.age_number == 0
-    assert game.player.money == 499
+    assert game.session.buildings.age_number == 0
+    assert game.session.player.money == 499
     assert _spend_texts(game) == []
 
 
 def test_next_age_does_nothing_while_a_task_is_missing(assets):
     game = make_game(assets, size=4, starting_money=100_000)
-    game.add_building(3, 1, 1)  # the level task is met, the income task is not
+    game.session.add_building(3, 1, 1)  # the level task is met, the income task is not
 
     game.next_age()
 
-    assert game.buildings.age_number == 0
-    assert game.player.money == 100_000
+    assert game.session.buildings.age_number == 0
+    assert game.session.player.money == 100_000
     assert game.audio.played == []
     assert _spend_texts(game) == []
 
@@ -417,7 +401,7 @@ def test_next_age_with_tasks_missing_and_no_money_does_nothing(assets):
 
     game.next_age()
 
-    assert game.buildings.age_number == 0
+    assert game.session.buildings.age_number == 0
 
 
 def test_the_tasks_of_the_new_age_start_open(assets):
@@ -426,19 +410,19 @@ def test_the_tasks_of_the_new_age_start_open(assets):
 
     game.next_age()
 
-    assert game.tasks.done == frozenset()
-    assert not game.tasks.all_done()
+    assert game.session.tasks.done == frozenset()
+    assert not game.session.tasks.all_done()
 
 
 def test_updating_the_tasks_unlocks_boost_and_refreshes_the_button_text(assets):
     game = make_game(assets, size=4, starting_money=0)
-    game.tasks.reset()
+    game.session.tasks.reset()
     _meet_the_first_age_tasks(game)
     game.update_button_texts.calls.clear()
 
     game._update_tasks()
 
-    assert game.tasks.boost_unlocked
+    assert game.session.tasks.boost_unlocked
     assert len(game.update_button_texts.calls) == 1
 
 
@@ -455,8 +439,8 @@ def _task_drawing_game(assets, mouse_at) -> Game:
 
 def test_the_task_rows_show_each_tasks_text_and_progress(assets):
     game = make_game(assets, size=3)
-    game.add_building(3, 1, 1)
-    game.tasks.update()
+    game.session.add_building(3, 1, 1)
+    game.session.tasks.update()
 
     rows = game._task_rows()
 
@@ -486,7 +470,7 @@ def test_the_checklist_shows_only_over_the_next_age_button(assets):
 
 def test_no_checklist_is_drawn_in_the_last_age(assets):
     game = _task_drawing_game(assets, (0, 0))
-    game.buildings.age_number = len(AGES) - 1
+    game.session.buildings.age_number = len(AGES) - 1
 
     game._draw_task_list()
 
@@ -495,31 +479,33 @@ def test_no_checklist_is_drawn_in_the_last_age(assets):
 
 def test_next_age_does_nothing_at_max_age(assets):
     game = make_game(assets, size=3, starting_money=100_000_000)
-    game.buildings.age_number = game.buildings.max_age_number
+    game.session.buildings.age_number = game.session.buildings.max_age_number
 
     game.next_age()
 
-    assert game.buildings.age_number == game.buildings.max_age_number
-    assert game.player.money == 100_000_000
+    assert game.session.buildings.age_number == game.session.buildings.max_age_number
+    assert game.session.player.money == 100_000_000
     assert game.audio.played == []
 
 
 def _start_merge(game):
     """Two level-1 buildings side by side, moved left so they start merging."""
-    game.add_building(1, 1, 1)
-    game.add_building(1, 1, 2)
+    game.session.add_building(1, 1, 1)
+    game.session.add_building(1, 1, 2)
     game.move_buildings("left")
-    survivor, sacrificial = sorted(game.buildings, key=lambda b: b.should_destroy)
+    survivor, sacrificial = sorted(
+        game.session.buildings, key=lambda b: b.should_destroy
+    )
     assert sacrificial.merge_target is survivor
     return survivor, sacrificial
 
 
 def _run_until_settled(game, max_frames=100):
     for _ in range(max_frames):
-        game.buildings.control_moving()
-        if not game.buildings.is_busy():
+        game.session.buildings.control_moving()
+        if not game.session.buildings.is_busy():
             return
-        for building in game.buildings:
+        for building in game.session.buildings:
             if building.rigidbody.velocity != (0, 0):
                 building.rect.topleft = tuple(map(int, building.target_position))
     raise AssertionError("buildings never settled")
@@ -533,31 +519,47 @@ def test_next_age_works_again_once_the_merge_has_finished(assets):
 
     game.next_age()
 
-    assert game.buildings.age_number == 1
-    assert [(b.level, b.age_number) for b in game.buildings] == [(2, 1)]
+    assert game.session.buildings.age_number == 1
+    assert [(b.level, b.age_number) for b in game.session.buildings] == [(2, 1)]
+
+
+def _load_one_building(game: Game, record: BuildingRecord) -> None:
+    """Loads a save of one building through `Game`."""
+    session = game.session
+    game._apply_save(
+        SaveData(
+            0,
+            session.tilemap.row_count,
+            session.player.money,
+            (record,),
+            frozenset(),
+            True,
+            Volumes(0.5, 0.5),
+        )
+    )
 
 
 @pytest.mark.parametrize("path", ["purchase", "load", "age", "merge"])
 def test_every_production_insertion_path_pays_the_player(assets, path, monkeypatch):
     game = make_game(assets, size=3, starting_money=100_000)
     if path == "purchase":
-        monkeypatch.setattr("app.game.choice", lambda tiles: (1, 1))
+        monkeypatch.setattr("gameplay.session.choice", lambda tiles: (1, 1))
         game.create_building()
     elif path == "load":
-        game._restore_building(BuildingRecord(2, 1, 1, "right", False, 0.0))
+        _load_one_building(game, BuildingRecord(2, 1, 1, "right", False, 0.0))
     elif path == "age":
-        game.add_building(1, 1, 1)
+        game.session.add_building(1, 1, 1)
         _finish_the_tasks(game)
         game.next_age()
     else:
         _start_merge(game)
         _run_until_settled(game)
 
-    assert len(game.buildings) == 1
-    building = game.buildings[0]
-    money = game.player.money
+    assert len(game.session.buildings) == 1
+    building = game.session.buildings[0]
+    money = game.session.player.money
     building._payout()
-    assert game.player.money == money + building.cooldown * building.speed
+    assert game.session.player.money == money + building.cooldown * building.speed
 
 
 def test_a_building_cannot_be_constructed_without_choosing_a_payout(assets):
@@ -570,21 +572,23 @@ def test_a_building_cannot_be_constructed_without_choosing_a_payout(assets):
 
 def test_move_buildings_forwards_to_buildings_move(assets):
     game = make_game(assets, size=3)
-    game.buildings.move = Spy()
+    game.session.buildings.move = Spy()
 
     game.move_buildings("right")
 
-    assert game.buildings.move.calls == [("right", game.tilemap, MAX_BUILDING_LEVEL)]
+    assert game.session.buildings.move.calls == [
+        ("right", game.session.tilemap, MAX_BUILDING_LEVEL)
+    ]
 
 
 def test_move_buildings_is_a_no_op_while_the_tile_selector_is_active(assets):
     game = make_game(assets, size=3)
     game.tile_selector.is_active = True
-    game.buildings.move = Spy()
+    game.session.buildings.move = Spy()
 
     game.move_buildings("right")
 
-    assert game.buildings.move.calls == []
+    assert game.session.buildings.move.calls == []
 
 
 # ── payouts / panels ─────────────────────────────────────────────────────────
@@ -593,25 +597,25 @@ def test_move_buildings_is_a_no_op_while_the_tile_selector_is_active(assets):
 def test_on_building_payout_credits_the_player(assets):
     game = make_game(assets, size=3)
 
-    game.add_building(1, 1, 1)
-    building = game.buildings[0]
+    game.session.add_building(1, 1, 1)
+    building = game.session.buildings[0]
 
     game._on_building_payout(building, 15)
 
-    assert game.player.money == 500 + 15
+    assert game.session.player.money == 500 + 15
     assert [t.text for t in game.floating_texts.texts] == ["+15$"]
 
 
 def test_every_payout_of_a_building_gets_its_own_text(assets):
     game = make_game(assets, size=3)
-    game.add_building(1, 1, 1)
-    building = game.buildings[0]
+    game.session.add_building(1, 1, 1)
+    building = game.session.buildings[0]
 
     game._on_building_payout(building, 10)
     game._on_building_payout(building, 5)
 
     assert [t.text for t in game.floating_texts.texts] == ["+10$", "+5$"]
-    assert game.player.money == 500 + 15
+    assert game.session.player.money == 500 + 15
 
 
 def test_open_panel_exits_for_the_exit_tab(assets):
@@ -651,20 +655,20 @@ def test_has_save_data_true_with_buildings_or_advanced_age(assets):
     game = make_game(assets, size=3)
     assert game.has_save_data() is False
 
-    game.buildings.append(
-        Building(1, 0, game.tilemap[0][0], door_side="left", on_payout=None)
+    game.session.buildings.append(
+        Building(1, 0, game.session.tilemap[0][0], door_side="left", on_payout=None)
     )
     assert game.has_save_data() is True
 
     game2 = make_game(assets, size=3)
-    game2.buildings.age_number = 1
+    game2.session.buildings.age_number = 1
     assert game2.has_save_data() is True
 
 
 def test_play_opens_the_play_panel_when_a_save_exists(assets):
     game = make_game(assets, size=3)
-    game.buildings.append(
-        Building(1, 0, game.tilemap[0][0], door_side="left", on_payout=None)
+    game.session.buildings.append(
+        Building(1, 0, game.session.tilemap[0][0], door_side="left", on_payout=None)
     )
 
     game.play()
@@ -789,15 +793,15 @@ def test_day_night_keys_reach_the_prototype_once_through_the_game_panel(assets):
 
 def test_add_building_assigns_payout_before_the_first_update(assets):
     game = make_game(assets, size=3)
-    game.add_building(1, 1, 1)
-    building = game.buildings[0]
+    game.session.add_building(1, 1, 1)
+    building = game.session.buildings[0]
 
     # Bound-method identity isn't stable across separate attribute accesses
     # in Python -- == (same underlying function + instance) is the right check.
     assert building.on_payout == game._on_building_payout
-    money = game.player.money
+    money = game.session.player.money
     building._payout()
-    assert game.player.money == money + building.cooldown * building.speed
+    assert game.session.player.money == money + building.cooldown * building.speed
     assert [(t.text, t.position) for t in game.floating_texts.texts] == [
         (f"+{format_money(building.cooldown * building.speed)}", building.rect.midtop)
     ]
@@ -808,45 +812,46 @@ def test_a_real_merge_that_frees_tiles_restores_the_build_price_hover_text(asset
     _use_real_button_texts(game)
     text = game.panel_manager["game"]["build_button_text"]
     for row, column in ((1, 1), (1, 2), (2, 1), (2, 2)):
-        game.add_building(1, row, column)
+        game.session.add_building(1, row, column)
+    game.update_button_texts()
     assert text.text == "TILES FULL"
 
     _start_merge_of_full_board(game)
     _run_until_settled(game)
 
-    assert len(game.buildings) < 4
-    assert text.text == format_money(game.buildings.get_build_cost())
+    assert len(game.session.buildings) < 4
+    assert text.text == format_money(game.session.buildings.get_build_cost())
     assert text.state == "hover"
 
 
 def _start_merge_of_full_board(game) -> None:
     game.move_buildings("left")
-    assert any(b.merge_target is not None for b in game.buildings)
+    assert any(b.merge_target is not None for b in game.session.buildings)
 
 
 def test_game_plays_the_merge_sound_through_the_collection_callback(assets):
     game = make_game(assets)
-    game.add_building(1, 1, 1)
-    game.add_building(1, 1, 2)
-    survivor, sacrificial = game.buildings
+    game.session.add_building(1, 1, 1)
+    game.session.add_building(1, 1, 2)
+    survivor, sacrificial = game.session.buildings
     sacrificial.merge_into(survivor)
 
-    game.buildings.control_moving()
+    game.session.buildings.control_moving()
 
     assert game.audio.played == [assets.sound_path("merge")]
-    assert game.buildings[0].on_payout == game._on_building_payout
+    assert game.session.buildings[0].on_payout == game._on_building_payout
 
 
 def test_loaded_buildings_have_payout_callbacks_without_an_update(assets):
     game = make_game(assets)
-    game._restore_building(BuildingRecord(2, 1, 1, "right", False, 0.0))
+    _load_one_building(game, BuildingRecord(2, 1, 1, "right", False, 0.0))
 
-    assert len(game.buildings) == 1
-    building = game.buildings[0]
+    assert len(game.session.buildings) == 1
+    building = game.session.buildings[0]
     assert building.level == 2
-    money = game.player.money
+    money = game.session.player.money
     building._payout()
-    assert game.player.money == money + building.cooldown * building.speed
+    assert game.session.player.money == money + building.cooldown * building.speed
 
 
 def test_draw_calls_panels_and_clouds(assets):
@@ -992,13 +997,13 @@ def test_new_game_resets_the_session_ui(assets):
     game.add_objects = Spy()
     game.tile_selector.is_active = True
     game.audio._master, game.audio._music, game.audio._sfx = 0.9, 0.2, 0.7
-    game.buildings.set_age(1)
+    game.session.buildings.set_age(1)
 
     game.new_game()
 
     assert len(game.delete_data.calls) == 1
     assert len(game.add_objects.calls) == 1
-    assert game.buildings.age_number == 1
+    assert game.session.buildings.age_number == 1
     assert len(game.update_button_texts.calls) >= 1
     assert len(game.info_panel.close.calls) == 1
     assert game.tile_selector.is_active is False
@@ -1329,7 +1334,9 @@ def make_playable_game(assets) -> Game:
     """make_game plus the real TileSelector, InfoPanel and handle_game_events."""
     game = make_game(assets, size=3, starting_money=100_000)
     game.mouse = SimpleNamespace(position=(-9999, -9999))
-    game.tile_selector = TileSelector(game.tilemap, game.mouse, game.buildings)
+    game.tile_selector = TileSelector(
+        game.session.tilemap, game.mouse, game.session.buildings
+    )
     game.panel_manager.current_panel = "game"
     game.info_panel = InfoPanel(game.panel_manager)
     game.info_panel.close()
@@ -1360,26 +1367,26 @@ def make_playable_game(assets) -> Game:
 
 def _click(game, button_name):
     game.panel_manager["game"][button_name].clicked = True
-    game.handle_game_events(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1))
+    game.events.handle_game_events(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1))
 
 
 def _key(game, key):
-    game.handle_game_events(pygame.event.Event(pygame.KEYUP, key=key))
+    game.events.handle_game_events(pygame.event.Event(pygame.KEYUP, key=key))
 
 
 def _arrive(game):
     """Put sliding buildings on their targets; control_moving then settles them."""
-    for building in game.buildings:
+    for building in game.session.buildings:
         if building.rigidbody.velocity != (0, 0):
             building.rect.topleft = tuple(map(int, building.target_position))
-    game.buildings.control_moving()
+    game.session.buildings.control_moving()
 
 
 def _pick(game, tile):
     """Turn on selection mode and click a tile, through the real TileSelector."""
     game.tile_selector.is_active = True
     game.mouse.position = tile.unselected_rect.center
-    game.handle_game_events(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1))
+    game.events.handle_game_events(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1))
     game.tile_selector.is_active = False
 
 
@@ -1395,21 +1402,23 @@ def test_board_changing_input_is_ignored_while_a_merge_is_pending(
     survivor, sacrificial = _start_merge(game)
     if frame == "arrived":
         _arrive(game)  # the merge finishes on the next frame
-        assert not game.buildings.is_moving()
-    money = game.player.money
+        assert not game.session.buildings.is_moving()
+    money = game.session.player.money
 
     if isinstance(action, str):
         _click(game, action)
     else:
         _key(game, action)
 
-    assert game.buildings.age_number == 0
-    assert game.player.money == money
-    assert {id(b) for b in game.buildings} == {id(survivor), id(sacrificial)}
-    assert survivor.tile is game.tilemap[0][0]
-    assert sacrificial.tile is game.tilemap[0][0]
+    assert game.session.buildings.age_number == 0
+    assert game.session.player.money == money
+    assert {id(b) for b in game.session.buildings} == {id(survivor), id(sacrificial)}
+    assert survivor.tile is game.session.tilemap[0][0]
+    assert sacrificial.tile is game.session.tilemap[0][0]
     _run_until_settled(game)
-    assert [(b.level, b.tile) for b in game.buildings] == [(2, game.tilemap[0][0])]
+    assert [(b.level, b.tile) for b in game.session.buildings] == [
+        (2, game.session.tilemap[0][0])
+    ]
 
 
 def test_board_changing_input_works_again_once_the_board_settles(assets):
@@ -1421,70 +1430,70 @@ def test_board_changing_input_works_again_once_the_board_settles(assets):
     _click(game, "next_age_button")
     _key(game, pygame.K_RIGHT)
 
-    assert game.buildings.age_number == 1
-    assert [b.tile for b in game.buildings] == [game.tilemap[0][2]]
+    assert game.session.buildings.age_number == 1
+    assert [b.tile for b in game.session.buildings] == [game.session.tilemap[0][2]]
 
 
 def test_sell_through_the_info_panel_is_ignored_mid_merge(assets):
     game = make_playable_game(assets)
     _start_merge(game)
-    _pick(game, game.tilemap[0][0])
+    _pick(game, game.session.tilemap[0][0])
     assert game.info_panel.is_active
     shown = game.info_panel.building
-    money = game.player.money
+    money = game.session.player.money
 
     _click(game, "sell_button")
 
-    assert shown in game.buildings
-    assert len(game.buildings) == 2
-    assert game.player.money == money
+    assert shown in game.session.buildings
+    assert len(game.session.buildings) == 2
+    assert game.session.player.money == money
 
 
 def test_info_panel_closes_when_a_merge_replaces_its_building(assets):
     game = make_playable_game(assets)
     _start_merge(game)
-    _pick(game, game.tilemap[0][0])
+    _pick(game, game.session.tilemap[0][0])
     stale = game.info_panel.building
     _arrive(game)
 
     game.update()  # the merge finishes and replaces both buildings
 
-    assert stale not in game.buildings
+    assert stale not in game.session.buildings
     assert not game.info_panel.is_active
-    money = game.player.money
+    money = game.session.player.money
     _click(game, "sell_button")  # the panel is closed: nothing to sell
-    assert [b.level for b in game.buildings] == [2]
-    assert game.player.money == money
+    assert [b.level for b in game.session.buildings] == [2]
+    assert game.session.player.money == money
 
 
 def test_sell_never_removes_a_building_that_left_the_board(assets):
     game = make_playable_game(assets)
     _start_merge(game)
-    _pick(game, game.tilemap[0][0])
+    _pick(game, game.session.tilemap[0][0])
     stale = game.info_panel.building
     _arrive(game)
-    game.buildings.control_moving()  # merge done; no update() closed the panel
-    money = game.player.money
+    game.session.buildings.control_moving()  # merge done; no update() closed the panel
+    money = game.session.player.money
 
     _click(game, "sell_button")  # was a list.remove ValueError
 
-    assert stale not in game.buildings
-    assert [b.level for b in game.buildings] == [2]
-    assert game.player.money == money
+    assert stale not in game.session.buildings
+    assert [b.level for b in game.session.buildings] == [2]
+    assert game.session.player.money == money
     assert not game.info_panel.is_active
 
 
 def test_sell_through_the_info_panel_sells_a_settled_building(assets):
     game = make_playable_game(assets)
-    game.add_building(2, 2, 2)
-    _pick(game, game.tilemap[1][1])
+    game.session.add_building(2, 2, 2)
+    _pick(game, game.session.tilemap[1][1])
     building = game.info_panel.building
-    money = game.player.money
+    money = game.session.player.money
 
     _click(game, "sell_button")
 
-    assert len(game.buildings) == 0
-    assert game.player.money == money + building.sell_price
+    assert len(game.session.buildings) == 0
+    assert game.session.player.money == money + building.sell_price
     assert not game.info_panel.is_active
     assert [(t.text, t.position) for t in game.floating_texts.texts] == [
         (f"+{format_money(building.sell_price)}", building.rect.midtop)
@@ -1496,9 +1505,9 @@ def test_sell_through_the_info_panel_sells_a_settled_building(assets):
 
 def test_a_sale_right_after_a_payout_gets_its_own_text(assets):
     game = make_playable_game(assets)
-    game.add_building(2, 2, 2)
-    building = game.buildings[0]
-    _pick(game, game.tilemap[1][1])
+    game.session.add_building(2, 2, 2)
+    building = game.session.buildings[0]
+    _pick(game, game.session.tilemap[1][1])
     game._on_building_payout(building, 10)
 
     _click(game, "sell_button")
@@ -1511,7 +1520,7 @@ def test_a_sale_right_after_a_payout_gets_its_own_text(assets):
 
 def test_build_plays_the_sound_of_the_current_age(assets):
     game = make_game(assets, size=3, starting_money=100_000)
-    game.set_age(2)
+    game.session.buildings.set_age(2)
 
     game.create_building()
 
@@ -1525,15 +1534,15 @@ def test_create_booster_places_a_level_1_booster_and_spends_its_price(
     assets, monkeypatch
 ):
     game = make_game(assets, size=2, starting_money=100_000)
-    monkeypatch.setattr("app.game.choice", lambda seq: sorted(seq)[0])
+    monkeypatch.setattr("gameplay.session.choice", lambda seq: sorted(seq)[0])
 
     game.create_booster()
 
-    (booster,) = game.buildings
+    (booster,) = game.session.buildings
     assert booster.is_booster and booster.level == 1
     assert (booster.tile.row_number, booster.tile.column_number) == (1, 1)
-    cost = game.buildings.get_booster_cost()
-    assert game.player.money == 100_000 - cost
+    cost = game.session.buildings.get_booster_cost()
+    assert game.session.player.money == 100_000 - cost
     assert game.audio.played == [game.action_sounds.build(0)]
     assert _spend_texts(game) == [f"-{format_money(cost)}"]
 
@@ -1543,89 +1552,93 @@ def test_create_booster_does_nothing_when_unaffordable(assets):
 
     game.create_booster()
 
-    assert len(game.buildings) == 0
+    assert len(game.session.buildings) == 0
     assert _spend_texts(game) == []
 
 
 def test_create_booster_on_a_full_board_spends_nothing(assets):
     game = make_game(assets, size=1, starting_money=100_000)
-    game.add_building(1, 1, 1)
+    game.session.add_building(1, 1, 1)
 
     game.create_booster()
 
-    assert len(game.buildings) == 1
-    assert game.player.money == 100_000
+    assert len(game.session.buildings) == 1
+    assert game.session.player.money == 100_000
     assert game.audio.played == []
 
 
 def test_create_booster_waits_for_the_unlock(assets):
     game = make_game(assets, size=2, starting_money=100_000)
-    game.tasks.reset()
+    game.session.tasks.reset()
 
     game.create_booster()
 
-    assert len(game.buildings) == 0
-    assert game.player.money == 100_000
+    assert len(game.session.buildings) == 0
+    assert game.session.player.money == 100_000
     assert game.audio.played == []
     assert _spend_texts(game) == []
 
 
 def test_a_new_booster_in_the_current_age_is_that_age(assets):
     game = make_game(assets, size=3, starting_money=100_000)
-    game.set_age(2)
+    game.session.buildings.set_age(2)
 
     game.create_booster()
 
-    assert game.buildings[0].age == "modern"
+    assert game.session.buildings[0].age == "modern"
 
 
 def test_a_payout_on_a_boosted_tile_is_multiplied(assets):
     game = make_game(assets, size=3, starting_money=0)
-    game.add_building(2, 1, 1, "left", booster=True)  # wood: (1, 2) and (2, 1)
-    game.add_building(1, 1, 2, "left")  # covered
-    game.add_building(1, 3, 3, "left")  # not covered
-    by_column = {b.tile.column_number: b for b in game.buildings}
+    game.session.add_building(2, 1, 1, "left", booster=True)  # wood: (1, 2) and (2, 1)
+    game.session.add_building(1, 1, 2, "left")  # covered
+    game.session.add_building(1, 3, 3, "left")  # not covered
+    by_column = {b.tile.column_number: b for b in game.session.buildings}
     boosted, plain = by_column[2], by_column[3]
 
     for _ in range(10):
         boosted._payout()
-    after_boosted = game.player.money
-    game.player.money = 0
+    after_boosted = game.session.player.money
+    game.session.player.money = 0
     for _ in range(10):
         plain._payout()
 
     base = plain.cooldown * plain.speed
-    assert game.player.money == 10 * base
+    assert game.session.player.money == 10 * base
     # 10 payouts of the base amount at x1.2: the fractions that don't fit one payout
     # add up across payouts instead of rounding away (a level 1 wood building pays 2$).
-    assert after_boosted == int(10 * base * game.buildings.boosters.multiplier(2))
+    assert after_boosted == int(
+        10 * base * game.session.buildings.boosters.multiplier(2)
+    )
     assert after_boosted > 10 * base
 
 
 def test_the_highlight_covers_the_tiles_of_the_booster_the_info_panel_shows(assets):
     game = make_game(assets, size=3)
-    game.add_building(1, 2, 2, "left", booster=True)
+    game.session.add_building(1, 2, 2, "left", booster=True)
     game.info_panel.is_active = True
-    game.info_panel.building = game.buildings[0]
+    game.info_panel.building = game.session.buildings[0]
 
     game._highlight_boosted_tiles()
 
     lit = {
-        (t.row_number, t.column_number) for t in game.tilemap.tiles() if t.highlighted
+        (t.row_number, t.column_number)
+        for t in game.session.tilemap.tiles()
+        if t.highlighted
     }
     assert lit == {(1, 2), (3, 2), (2, 1), (2, 3)}
 
 
 def test_no_highlight_for_a_building_a_closed_panel_or_a_sold_booster(assets):
     game = make_game(assets, size=3)
-    game.add_building(1, 2, 2, "left", booster=True)
-    game.add_building(1, 1, 1, "left")
-    booster = next(b for b in game.buildings if b.is_booster)
-    building = next(b for b in game.buildings if not b.is_booster)
+    game.session.add_building(1, 2, 2, "left", booster=True)
+    game.session.add_building(1, 1, 1, "left")
+    booster = next(b for b in game.session.buildings if b.is_booster)
+    building = next(b for b in game.session.buildings if not b.is_booster)
 
     def lit() -> int:
         game._highlight_boosted_tiles()
-        return sum(t.highlighted for t in game.tilemap.tiles())
+        return sum(t.highlighted for t in game.session.tilemap.tiles())
 
     game.info_panel.building = booster
     game.info_panel.is_active = True
@@ -1636,7 +1649,7 @@ def test_no_highlight_for_a_building_a_closed_panel_or_a_sold_booster(assets):
     game.info_panel.building = building  # a normal building
     assert lit() == 0
     game.info_panel.building = booster
-    game.buildings.remove(booster)  # sold
+    game.session.buildings.remove(booster)  # sold
     assert lit() == 0
 
 
@@ -1673,12 +1686,12 @@ def test_the_checklist_looks_up_its_texts_only_when_something_changed(
     game.money_font_path = str(assets.font_path("titillium_black"))
     lookups = []
     monkeypatch.setattr("app.game.tr", lambda key, **kw: lookups.append(key) or key)
-    game.tasks.update()
+    game.session.tasks.update()
     game._task_list()
     first = len(lookups)
 
     game._task_list()
-    game.tasks.update()
+    game.session.tasks.update()
     game._task_list()
 
     assert first > 0
@@ -1694,47 +1707,51 @@ def test_a_locked_boost_button_shows_the_locked_text(assets):
 
     game.update_button_texts()
     unlocked = game.panel_manager["game"]["boost_button_text"].text
-    game.tasks.reset()
+    game.session.tasks.reset()
     game.update_button_texts()
 
-    assert unlocked == format_money(game.buildings.get_booster_cost())
+    assert unlocked == format_money(game.session.buildings.get_booster_cost())
     assert game.panel_manager["game"]["boost_button_text"].text == "LOCKED"
     assert game.panel_manager["game"]["build_button_text"].text == format_money(
-        game.buildings.get_build_cost()
+        game.session.buildings.get_build_cost()
     )
 
 
 def test_the_highlight_is_recomputed_only_when_the_shown_booster_changes(assets):
     game = make_game(assets, size=3)
-    game.add_building(1, 2, 2, "left", booster=True)
+    game.session.add_building(1, 2, 2, "left", booster=True)
     game.info_panel.is_active = True
-    game.info_panel.building = game.buildings[0]
+    game.info_panel.building = game.session.buildings[0]
     game._highlight_boosted_tiles()
-    tile = game.tilemap[0][1]
+    tile = game.session.tilemap[0][1]
     assert tile.highlighted
 
     tile.highlighted = False  # a recompute would light it again
     game._highlight_boosted_tiles()
     assert not tile.highlighted
 
-    game.buildings[0].tile = game.tilemap[0][0]  # the booster moved: recompute
+    game.session.buildings[0].tile = game.session.tilemap[0][
+        0
+    ]  # the booster moved: recompute
     game._highlight_boosted_tiles()
-    assert game.tilemap[0][1].highlighted
+    assert game.session.tilemap[0][1].highlighted
 
 
 def _hover_game(assets):
     game = make_game(assets, size=3)
     game.panel_manager.current_panel = "game"
     game.mouse = SimpleNamespace(position=(-1, -1))
-    game.add_building(1, 2, 2, "left", booster=True)
-    game.add_building(1, 1, 1, "left")
-    booster = next(b for b in game.buildings if b.is_booster)
+    game.session.add_building(1, 2, 2, "left", booster=True)
+    game.session.add_building(1, 1, 1, "left")
+    booster = next(b for b in game.session.buildings if b.is_booster)
     return game, booster
 
 
 def _lit(game) -> set[tuple[int, int]]:
     return {
-        (t.row_number, t.column_number) for t in game.tilemap.tiles() if t.highlighted
+        (t.row_number, t.column_number)
+        for t in game.session.tilemap.tiles()
+        if t.highlighted
     }
 
 
@@ -1760,7 +1777,7 @@ def test_hovering_a_booster_lights_its_tiles_without_a_panel(assets):
 
 def test_hovering_a_building_or_the_ground_lights_nothing(assets):
     game, _ = _hover_game(assets)
-    building = next(b for b in game.buildings if not b.is_booster)
+    building = next(b for b in game.session.buildings if not b.is_booster)
 
     game.mouse.position = building.rect.center
     game._highlight_boosted_tiles()
@@ -1780,7 +1797,7 @@ def test_hover_highlights_only_on_the_game_panel(assets):
 
 def test_an_open_info_panel_owns_the_highlight_over_the_hover(assets):
     game, booster = _hover_game(assets)
-    building = next(b for b in game.buildings if not b.is_booster)
+    building = next(b for b in game.session.buildings if not b.is_booster)
     game.info_panel.is_active = True
     game.info_panel.building = (
         building  # a normal building's panel: no highlight at all
@@ -1796,7 +1813,7 @@ def test_the_hover_does_not_walk_the_tiles_while_nothing_changes(assets):
     game, booster = _hover_game(assets)
     game.mouse.position = booster.rect.center
     game._highlight_boosted_tiles()
-    tile = game.tilemap[0][1]
+    tile = game.session.tilemap[0][1]
     tile.highlighted = False  # a recompute would light it again
 
     game._highlight_boosted_tiles()
@@ -1812,12 +1829,12 @@ def test_a_booster_placed_with_boost_stays_lit_for_a_moment(assets, monkeypatch)
     )  # on the toolbar, far from the board
     now = [10_000]
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: now[0])
-    monkeypatch.setattr("app.game.choice", lambda seq: (2, 2))
+    monkeypatch.setattr("gameplay.session.choice", lambda seq: (2, 2))
 
     game.create_booster()
     game._highlight_boosted_tiles()
     lit_after_placing = _lit(game)
-    now[0] += game.buildings.boosters.placed_highlight_ms - 1
+    now[0] += game.session.buildings.boosters.placed_highlight_ms - 1
     game._highlight_boosted_tiles()
     lit_just_before_the_end = _lit(game)
     now[0] += 1
@@ -1835,9 +1852,9 @@ def test_a_placed_highlight_gives_way_to_the_info_panel_and_ignores_buildings(
     game.panel_manager.current_panel = "game"
     game.mouse = SimpleNamespace(position=(-1, -1))
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: 10_000)
-    monkeypatch.setattr("app.game.choice", lambda seq: (2, 2))
+    monkeypatch.setattr("gameplay.session.choice", lambda seq: (2, 2))
     game.create_booster()
-    building = game.add_building(1, 1, 1, "left")
+    building = game.session.add_building(1, 1, 1, "left")
 
     game.info_panel.is_active = True
     game.info_panel.building = building  # a normal building's panel owns the screen
@@ -1850,7 +1867,7 @@ def test_a_plain_build_does_not_light_anything(assets, monkeypatch):
     game = make_game(assets, size=3, starting_money=100_000)
     game.panel_manager.current_panel = "game"
     game.mouse = SimpleNamespace(position=(-1, -1))
-    monkeypatch.setattr("app.game.choice", lambda seq: (2, 2))
+    monkeypatch.setattr("gameplay.session.choice", lambda seq: (2, 2))
 
     game.create_building()
     game._highlight_boosted_tiles()
@@ -1860,16 +1877,16 @@ def test_a_plain_build_does_not_light_anything(assets, monkeypatch):
 
 def test_the_dollar_a_merge_makes_of_two_fractions_is_paid_with_its_text(assets):
     game = make_game(assets, size=3, starting_money=0)
-    game.buildings.on_carried_income = game.show_gain_and_earn
-    first = game.add_building(1, 1, 1, "left")
-    second = game.add_building(1, 1, 2, "left")
+    game.session.buildings.on_carried_income = game.show_gain_and_earn
+    first = game.session.add_building(1, 1, 1, "left")
+    second = game.session.add_building(1, 1, 2, "left")
     first.income_fraction, second.income_fraction = 0.6, 0.6
 
-    game.buildings.move("left", game.tilemap, MAX_BUILDING_LEVEL)
-    game.buildings.finish_pending_merges()
+    game.session.buildings.move("left", game.session.tilemap, MAX_BUILDING_LEVEL)
+    game.session.buildings.finish_pending_merges()
 
-    assert game.player.money == 1  # no booster multiplier on it
-    (merged,) = game.buildings
+    assert game.session.player.money == 1  # no booster multiplier on it
+    (merged,) = game.session.buildings
     assert merged.income_fraction == pytest.approx(0.2)
     assert len(game.floating_texts.texts) == 1
 
@@ -1878,9 +1895,13 @@ def test_a_booster_behind_a_tall_building_does_not_light_when_the_front_sprite_i
     assets,
 ):
     game, booster = _hover_game(assets)  # a booster on (2, 2)
-    game.add_building(11, 3, 3, "left")  # in front of it, taller than the tile's gap
-    tower = next(b for b in game.buildings if b.level == 11)
-    assert game.buildings.index(booster) < game.buildings.index(tower)  # drawn first
+    game.session.add_building(
+        11, 3, 3, "left"
+    )  # in front of it, taller than the tile's gap
+    tower = next(b for b in game.session.buildings if b.level == 11)
+    assert game.session.buildings.index(booster) < game.session.buildings.index(
+        tower
+    )  # drawn first
 
     def pixels(building):
         solid = sprites.solid_mask(building.age, building.level, building.is_booster)
@@ -1925,19 +1946,19 @@ def test_hover_texts_are_the_prices_on_an_open_board(assets):
     _finish_the_tasks(game)
 
     assert _hover_texts(game) == {
-        "expand": format_money(game.tilemap.get_expand_cost()),
-        "build": format_money(game.buildings.get_build_cost()),
-        "boost": format_money(game.buildings.get_booster_cost()),
-        "next_age": format_money(game.tasks.next_age_cost()),
+        "expand": format_money(game.session.tilemap.get_expand_cost()),
+        "build": format_money(game.session.buildings.get_build_cost()),
+        "boost": format_money(game.session.buildings.get_booster_cost()),
+        "next_age": format_money(game.session.tasks.next_age_cost()),
     }
 
 
 def test_a_full_board_and_a_locked_boost_show_locked_over_tiles_full(assets):
     game = make_game(assets, size=1)
-    game.add_building(1, 1, 1)
+    game.session.add_building(1, 1, 1)
 
     unlocked = _hover_texts(game)
-    game.tasks.reset()
+    game.session.tasks.reset()
     locked = _hover_texts(game)
 
     assert (unlocked["build"], unlocked["boost"]) == ("TILES FULL", "TILES FULL")
@@ -1946,8 +1967,8 @@ def test_a_full_board_and_a_locked_boost_show_locked_over_tiles_full(assets):
 
 def test_hover_texts_at_the_largest_board_and_the_last_age(assets):
     game = make_game(assets, size=3, max_size=3)
-    game.buildings.age_number = game.buildings.max_age_number
-    game.tasks.reset()  # the last age wins over LOCKED
+    game.session.buildings.age_number = game.session.buildings.max_age_number
+    game.session.tasks.reset()  # the last age wins over LOCKED
 
     texts = _hover_texts(game)
 
@@ -1960,7 +1981,7 @@ def test_hover_texts_at_the_largest_board_and_the_last_age(assets):
 def test_the_booster_under_the_mouse_wins_over_the_one_just_placed(assets, monkeypatch):
     game, booster = _hover_game(assets)
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: 0)
-    placed = game.add_building(1, 3, 3, "left", booster=True)
+    placed = game.session.add_building(1, 3, 3, "left", booster=True)
     game._placed_booster, game._placed_until = placed, 1000
 
     game.mouse.position = booster.rect.center  # on its sprite
@@ -1977,7 +1998,7 @@ def test_a_booster_tile_lights_it_where_no_sprite_is_under_the_mouse(assets):
         for x in range(tile.rect.left, tile.rect.right)
         for y in range(tile.rect.top, tile.rect.bottom)
         if tile.is_mouse_over((x, y))
-        and not any(b.is_over((x, y)) for b in game.buildings)
+        and not any(b.is_over((x, y)) for b in game.session.buildings)
     )
     game.mouse.position = position
 
@@ -1988,7 +2009,7 @@ def test_a_front_building_sprite_hides_the_booster_just_placed(assets, monkeypat
     game, booster = _hover_game(assets)
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: 0)
     game._placed_booster, game._placed_until = booster, 1000
-    building = next(b for b in game.buildings if not b.is_booster)
+    building = next(b for b in game.session.buildings if not b.is_booster)
     game.mouse.position = building.rect.center
     assert building.is_over(game.mouse.position)
 

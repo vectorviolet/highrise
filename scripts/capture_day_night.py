@@ -103,7 +103,9 @@ def closeup(studio: "cr.Studio", out: Path) -> None:
     day_night = game.day_night
     assert day_night is not None
     day_night.look, day_night.time = "b", 0.0
-    target = next(b for b in game.buildings if not b.is_booster and b.level == 5)
+    target = next(
+        b for b in game.session.buildings if not b.is_booster and b.level == 5
+    )
     frame = studio.shot()
     cx, cy = target.rect.center
     box = (cx - 230, cy - 130, cx + 230, cy + 170)
@@ -182,7 +184,9 @@ def perf() -> None:
         day_night = game.day_night
         assert day_night is not None
         day_night.paused = True
-        print(f"canvas {game.window.get_size()}, {len(game.buildings)} buildings")
+        print(
+            f"canvas {game.window.get_size()}, {len(game.session.buildings)} buildings"
+        )
         _print_draw_medians(game)
     finally:
         studio.close()

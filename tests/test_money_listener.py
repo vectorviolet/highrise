@@ -23,24 +23,24 @@ def game(monkeypatch) -> Game:
 
 
 def test_startup_registers_one_listener_and_shows_the_money(game):
-    assert len(game.player._money_listeners) == 1
-    assert game.odometer.text == format_money(game.player.money)
+    assert len(game.session.player._money_listeners) == 1
+    assert game.odometer.text == format_money(game.session.player.money)
 
-    game.player.earn(7)
+    game.session.player.earn(7)
 
-    assert game.odometer.text == format_money(game.player.money)
+    assert game.odometer.text == format_money(game.session.player.money)
 
 
 def test_several_new_games_keep_exactly_one_listener(game):
     for _ in range(3):
         game.new_game()
 
-    assert len(game.player._money_listeners) == 1
+    assert len(game.session.player._money_listeners) == 1
 
 
 def test_money_change_after_new_games_updates_the_current_text(game):
     for _ in range(3):
         game.new_game()
-    game.player.earn(42)
+    game.session.player.earn(42)
 
-    assert game.odometer.text == format_money(game.player.money)
+    assert game.odometer.text == format_money(game.session.player.money)
