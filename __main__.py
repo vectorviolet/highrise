@@ -13,7 +13,17 @@ from util.paths import resource_root
 
 os.chdir(resource_root())
 
-from app.game import Game
+from app.session_log import start_session_log
+from pygamine.app import logs
+
+
+def main() -> None:
+    # First, so that a failing import or a failing Game() is in the log.
+    start_session_log()
+    from app.game import Game
+
+    Game().run()
+
 
 if __name__ == "__main__":
-    Game().run()
+    logs.run_guarded(main)

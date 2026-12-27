@@ -29,6 +29,7 @@ settings:
   display: "EKRAN"
   audio: "SES"
   game: "OYUN"
+  logs: "GÜNLÜKLER"
 
 display_settings:
   title: "EKRAN AYARLARI"
@@ -100,6 +101,8 @@ window_mode:
   borderless: "Çerçevesiz"
 
 notice:
+  last_session_crashed: "Oyun geçen sefer beklenmedik şekilde kapandı. Günlükler: Ayarlar > Günlükler"
+  last_session_crashed_no_button: "Oyun geçen sefer beklenmedik şekilde kapandı."
   private_window: "İlerleme bu tarayıcıya kaydedilir. Gizli pencereler bunu saklamaz."
 
 storage:

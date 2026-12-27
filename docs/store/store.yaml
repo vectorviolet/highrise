@@ -101,7 +101,7 @@ install_instructions: |
   macOS: open Highrise.app. The app isn't signed, so macOS blocks the first launch: open System Settings > Privacy & Security, click Open Anyway next to Highrise, then Open.
   Linux: run ./highrise/highrise from the unzipped folder.
 
-  Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder. Press CONTINUE to resume it.
+  Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder. Press CONTINUE to resume it. If something goes wrong in the downloaded game, Settings > Logs opens the log files to send with a bug report.
 
 community:
   comments: true
@@ -178,6 +178,7 @@ description:
           - "**macOS:** open `Highrise.app`. The app isn't signed, so macOS blocks the first launch: open **System Settings → Privacy & Security**, click **Open Anyway** next to Highrise, then **Open**."
           - "**Linux:** run `./highrise/highrise`."
       - p: "Your city is saved: the browser version saves in your browser (clearing the site's data erases it), the downloaded game in your user-data folder."
+      - p: "If something goes wrong in the downloaded game, **Settings → Logs** opens the log files to send with a bug report."
   - heading: Credits
     blocks:
       - p: "UI, icons and sounds from [Kenney](https://www.kenney.nl/) (CC0). Font: Titillium Web (SIL OFL). Music: Sakura Girl - Day Off (CC BY 3.0), [youtu.be/vAv9KtrU_5c](https://youtu.be/vAv9KtrU_5c). The game icon, the buildings, the boosters, the board tile, the cover, the banner and the key arts were generated with OpenAI Codex and post-processed. The full list with licenses is in [CREDITS.md]({{repo}}/blob/main/CREDITS.md)."

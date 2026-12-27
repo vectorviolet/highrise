@@ -21,6 +21,9 @@ os.chdir(_ROOT)
 
 async def main() -> None:
     try:
+        from app.session_log import start_session_log
+
+        start_session_log()  # no log file in the browser
         from app.game import Game
 
         await Game().run_async()

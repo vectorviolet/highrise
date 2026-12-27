@@ -20,6 +20,9 @@ from __future__ import annotations
 
 from pygamine import resource_root as resource_root, resource_path as resource_path
 
+# The folder name of the game's saves, databases and logs in the user-data folder.
+GAME_NAME = "highrise"
+
 # The language files (config/lang/<code>.yaml), anchored to the resource root so
 # the game, the tests and the smoke test all find them from any folder.
 LANG_FOLDER = resource_path("config", "lang")

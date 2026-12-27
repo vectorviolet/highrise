@@ -7,6 +7,14 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Session logs and a crash report: each session is written to a log file (the newest 10 are kept), a crash shows a message box with an "Open logs folder" button, the next start says so, and Settings has a LOGS button that opens the folder (not in the browser, which writes no log files) ([#136](https://github.com/vectorviolet/highrise/issues/136), [devlog](docs/devlog/2026-12-27-session-logs.md)).
+
+### Changed
+
+- Updated to pygamine v2.1.0. The weekly store-drift and the `Web smoke` workflows follow the submodule to it.
+
 ## [1.2.0] – 2026-12-11
 
 ### Added

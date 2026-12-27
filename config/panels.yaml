@@ -138,21 +138,24 @@ panels:
       settings_panel:
         extends: menu_panel
         position: [740, 380]
+        size: [440, 450]
+      # Replaces the panel above where there is no LOGS button (web, Android):
+      # GO BACK moves up into its place (see Game._show_logs_button).
+      settings_panel_no_logs:
+        extends: menu_panel
+        position: [740, 380]
         size: [440, 370]
-      settings_buttons:
-        parent: settings_panel
-        layout: { direction: vertical, start: [20, 30], spacing: 80 }
-        objects:
-          display_settings_button: { extends: menu_btn, size: [400, 60] }
-          audio_settings_button:   { extends: menu_btn, size: [400, 60] }
-          game_settings_button:    { extends: menu_btn, size: [400, 60] }
+      display_settings_button: { extends: menu_btn, size: [400, 60], position: [760, 410] }
+      audio_settings_button:   { extends: menu_btn, size: [400, 60], position: [760, 490] }
+      game_settings_button:    { extends: menu_btn, size: [400, 60], position: [760, 570] }
+      logs_button:             { extends: menu_btn, size: [400, 60], position: [760, 650] }
       settings_back_button:
         extends: go_back_btn
-        parent: settings_panel
-        position: [CENTER, 270]
+        position: [CENTER, 730]
       display_settings_button_text: { extends: menu_btn_text, parent: display_settings_button, text_key: settings.display }
       audio_settings_button_text:   { extends: menu_btn_text, parent: audio_settings_button,   text_key: settings.audio }
       game_settings_button_text:    { extends: menu_btn_text, parent: game_settings_button,    text_key: settings.game }
+      logs_button_text:             { extends: menu_btn_text, parent: logs_button,             text_key: settings.logs }
       settings_back_button_text:    { extends: go_back_btn_text, parent: settings_back_button }
 
   play:

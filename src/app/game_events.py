@@ -1,9 +1,13 @@
+import logging
 from typing import TYPE_CHECKING, Any
 
 import pygame
 
 from pygamine import web
+from pygamine.app import logs
 from ui.ui_scale import DEFAULT_UI_SCALE
+
+logger = logging.getLogger(__name__)
 
 # Game-panel keys that move every building one step (KEYUP).
 MOVE_KEYS = {
@@ -98,6 +102,8 @@ class GameEventsMixin:
                 if dest == "audio_settings":
                     self._snapshot_audio_settings()
                 self.open_panel(dest)
+        if self._activate(panel["logs_button"], event):
+            logs.open_logs_folder()
 
     def handle_display_settings_events(self, event: pygame.event.Event) -> None:
         panel = self.panel_manager["display_settings"]
@@ -154,6 +160,12 @@ class GameEventsMixin:
             self.open_panel("settings")
         elif self._activate(panel["save_button"], event):
             self.save_audio_settings()
+            logger.info(
+                "Setting saved: volume master %.1f, music %.1f, effects %.1f",
+                self.audio.master_volume(),
+                self.audio.music_volume(),
+                self.audio.sfx_volume(),
+            )
             self.open_panel("settings")
 
     def _step_volume(self, channel: str, delta: float) -> None:

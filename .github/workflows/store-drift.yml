@@ -22,8 +22,8 @@ jobs:
   drift:
     # The same ref after the @ and in pygamine-ref, so the workflow and the tools are one
     # version. Bump both together with the submodule (tests/test_store_drift.py checks it).
-    uses: vectorviolet/pygamine/.github/workflows/store-drift.yml@124dd7acc80a494806cbe3f76163512e279e088a
+    uses: vectorviolet/pygamine/.github/workflows/store-drift.yml@b115c749eb284d42f056e9652f551a2fe5ae7ed1
     with:
-      pygamine-ref: 124dd7acc80a494806cbe3f76163512e279e088a
+      pygamine-ref: b115c749eb284d42f056e9652f551a2fe5ae7ed1
       # Highrise's config (generator name), not the module's default one.
       script: scripts/gen_store.py
