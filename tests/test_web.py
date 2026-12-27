@@ -121,6 +121,17 @@ def test_save_survives_new_game_instance_and_keeps_all_fields(browser):
     game.audio.set_sfx_volume(0.2)
     game.save_audio_settings()
     restored = boot()
+    _assert_the_saved_session(restored)
+    restored.new_game()
+    fresh = boot()
+    assert fresh.player.money == fresh.starting_money
+    assert not fresh.buildings
+    assert fresh.load_settings().language == "tr"
+    assert fresh.audio.master_volume() == pytest.approx(0.4)
+
+
+def _assert_the_saved_session(restored) -> None:
+    """Every field test_save_survives_... saved."""
     assert restored.player.money == 4321
     assert restored.buildings.age_number == 1
     assert [
@@ -141,12 +152,6 @@ def test_save_survives_new_game_instance_and_keeps_all_fields(browser):
     assert restored.audio.master_volume() == pytest.approx(0.4)
     assert restored.audio.music_volume() == pytest.approx(0.3)
     assert restored.audio.sfx_volume() == pytest.approx(0.2)
-    restored.new_game()
-    fresh = boot()
-    assert fresh.player.money == fresh.starting_money
-    assert not fresh.buildings
-    assert fresh.load_settings().language == "tr"
-    assert fresh.audio.master_volume() == pytest.approx(0.4)
 
 
 def test_exit_and_escape_stay_in_browser(browser):
@@ -473,6 +478,20 @@ def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monke
     game_notice(game, "storage.unavailable")
     shown = Mock(wraps=game.notice.show)
     monkeypatch.setattr(game.notice, "show", shown)
+    _assert_repeated_only_after_a_minute(game, shown, now)
+    monkeypatch.setattr(browser.localStorage, "setItem", original)
+    _assert_the_warning_stopped(browser, game, shown, now)
+    monkeypatch.setattr(
+        browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
+    )
+    game.player.money += 1
+    game.save_game()  # a new failure is news again, at once
+    game.update()
+    shown.assert_called_once()
+
+
+def _assert_repeated_only_after_a_minute(game, shown, now) -> None:
+    """While writes are refused the warning comes back once a minute, no sooner."""
     now["t"] += STORAGE_NOTICE_REPEAT_MS - 1
     game.save_game()  # still refused, but the player was told a moment ago
     game.update()
@@ -488,7 +507,10 @@ def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monke
     game.save_game()  # the minute counts from the last showing
     game.update()
     shown.assert_not_called()
-    monkeypatch.setattr(browser.localStorage, "setItem", original)
+
+
+def _assert_the_warning_stopped(browser, game, shown, now) -> None:
+    """Once a save works again the warning is gone and is not repeated."""
     game.save_game()  # works: nothing applies any more
     assert json.loads(stored(browser))["money"] == game.player.money
     game.update()
@@ -497,13 +519,6 @@ def test_refused_write_shows_the_notice_again_only_after_a_minute(browser, monke
     game.update()
     shown.assert_not_called()  # it stopped applying: nothing to repeat
     assert game.notice_slot.opacity() == 0
-    monkeypatch.setattr(
-        browser.localStorage, "setItem", Mock(side_effect=RuntimeError("quota"))
-    )
-    game.player.money += 1
-    game.save_game()  # a new failure is news again, at once
-    game.update()
-    shown.assert_called_once()
 
 
 def test_a_warning_on_screen_is_hidden_when_a_later_save_works(browser, monkeypatch):

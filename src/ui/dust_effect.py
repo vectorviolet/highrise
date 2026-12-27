@@ -38,21 +38,37 @@ def _check_color(color: object) -> None:
 
 def _validate(values: dict) -> None:
     """Raises ValueError for a sell_effect section that would fail on a sale."""
+    _require_limits(values)
+    _require_counts(values)
+    _require_non_negative(values)
+    _require_ranges(values)
+    _validate_colors(values)
+
+
+def _require_limits(values: dict) -> None:
     if values["lifetime_ms"] <= 0:
         raise ValueError("sell_effect.lifetime_ms must be greater than 0")
     if values["max_bursts"] < 1:
         raise ValueError("sell_effect.max_bursts must be at least 1")
+
+
+def _require_counts(values: dict) -> None:
     for key in ("dust_count", "debris_count"):
         if not isinstance(values[key], int) or values[key] < 0:
             raise ValueError(f"sell_effect.{key} must be a whole number, 0 or more")
+
+
+def _require_non_negative(values: dict) -> None:
     for key in ("dust_growth", "spread", "rise", "gravity"):
         if values[key] < 0:
             raise ValueError(f"sell_effect.{key} must be 0 or more")
+
+
+def _require_ranges(values: dict) -> None:
     for key in ("dust_radius", "debris_size"):
         low, high = values[key]
         if not 1 <= low <= high:
             raise ValueError(f"sell_effect.{key} must be [min, max] with min >= 1")
-    _validate_colors(values)
 
 
 def _validate_colors(values: dict) -> None:

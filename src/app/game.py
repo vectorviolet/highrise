@@ -183,8 +183,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
     @staticmethod
     def _make_database() -> "Database":
         """The save database: in the packaged build's user-data folder, or Database's own
-        default (cwd-relative `databases/`) when run from source. A method of its own
-        because `__init__` is at ruff's statement limit."""
+        default (cwd-relative `databases/`) when run from source."""
         from pygamine import Database
 
         directory = packaged_data_dir(GAME_NAME, "databases")
@@ -223,17 +222,34 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             window_icon=WINDOW_ICON,
         )
 
+        self._load_assets()
+        self._init_gameplay(gameplay)
+        self.window_transform = Transform((0, 0), self.size)
+        self.panel_manager = PanelManager(ui["background_colors"])
+        self._init_money_texts()
+        self._init_audio(audio)
+        self._load_action_feedback()
+
+        self.info_panel = InfoPanel(self.panel_manager)
+        self.tile_selector = TileSelector(self.tilemap, self.mouse, self.buildings)
+        self.cloud_animation = OneShotCloudAnimation(self.size)
+        self._init_desktop()
+
+        self.handlers = self._handler_table()
+        self.menu_controllers: dict = {}
+
+    def _load_assets(self) -> None:
+        """The asset manifest; a declared file that is missing stops the launch."""
         self.assets = AssetManager()
         self.assets.load_manifest("config/assets.yaml")
         missing = self.assets.validate()
         if missing:
             raise RuntimeError("Missing assets:\n" + "\n".join(missing))
 
+    def _init_gameplay(self, gameplay: dict) -> None:
+        """The player, the board and the rules, from the `gameplay` settings."""
         self.tilemap: Tilemap | None = None
         self.day_night: DayNight | None = None
-        self.window_transform = Transform((0, 0), self.size)
-        self.panel_manager = PanelManager(ui["background_colors"])
-
         self.buildings = Buildings(
             on_merge=self._on_buildings_merged,
             on_payout=self._on_building_payout,
@@ -254,17 +270,23 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             AGES,
         )
         self.starting_money = gameplay["starting_money"]
-
-        self.audio = GameAudio()
         self.player = Player()
+
+    def _init_money_texts(self) -> None:
+        """The money font and the floating money texts."""
         # The font of the coin's dollar sign and of the floating money text.
         self.money_font_path = str(self.assets.font_path("titillium_black"))
         self.floating_texts = FloatingTexts(
             self.floating_text_config, self.money_font_path
         )
-        # The listener add_objects() registered last; replaced on every
+        # The listener _bind_money_display() registered last; replaced on every
         # rebuild so new games don't pile up listeners on the same player.
         self.money_listener: Callable[[int], None] | None = None
+
+    def _init_audio(self, audio: dict) -> None:
+        """The audio system, the default volumes of the `audio` settings and the
+        sounds' paths."""
+        self.audio = GameAudio()
         self.default_music_volume = audio["default_music_volume"]
         self.default_sfx_volume = audio["default_sfx_volume"]
         self.old_master_volume = DEFAULT_MASTER_VOLUME
@@ -280,14 +302,9 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.go_back_sound_path = self.assets.sound_path("back")
         self.merge_sound_path = self.assets.sound_path("merge")
 
-        self._load_action_feedback()
-
-        self.info_panel = InfoPanel(self.panel_manager)
-        self.tile_selector = TileSelector(self.tilemap, self.mouse, self.buildings)
-        self.cloud_animation = OneShotCloudAnimation(self.size)
-        self._init_desktop()
-
-        self.handlers = {
+    def _handler_table(self) -> dict[str, Callable[[pygame.Event], None]]:
+        """The event handler of each panel."""
+        return {
             "menu": self.handle_menu_events,
             "play": self.handle_play_events,
             "settings": self.handle_settings_events,
@@ -298,7 +315,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             "game": self.handle_game_events,
             "thanks": self.handle_thanks_events,
         }
-        self.menu_controllers: dict = {}
 
     def _init_desktop(self) -> None:
         if not web.is_web():
@@ -493,6 +509,23 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         # Panels are laid out against the canvas as it is now, not the one the
         # Game started with.
         self.window_transform.size = self.size
+        self._make_loader().load("config/panels.yaml")
+        self._show_music_controls(self.background_music_sound_path is not None)
+        self._show_logs_button(logs.can_open_logs_folder())
+        self._apply_web_rows()
+
+        self._attach_info_panel()
+        panel = self.panel_manager["game"]
+        panel["selection_mode_button"].set_base_state(
+            "on" if self.tile_selector.is_active else "off"
+        )
+        self._draw_close_cross()
+        self._build_menu_controllers()
+        self._bind_money_display()
+        self._panels_built = True
+
+    def _make_loader(self) -> PanelLoader:
+        """The loader of config/panels.yaml, at the current UI scale."""
         loader = PanelLoader(self.panel_manager, self.window_transform, self.assets)
         # The UI scale reaches every panel object (size, font size, offsets) through
         # the loader; the game world above is not loaded through it, so it stays put.
@@ -505,19 +538,17 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         loader.register("button_text", make_button_text_factory(self.assets))
         loader.register("animated", make_animated_factory(self.assets))
         loader.register("scrolling_panel", make_scrolling_panel_factory(self.assets))
-        loader.load("config/panels.yaml")
-        self._show_music_controls(self.background_music_sound_path is not None)
-        self._show_logs_button(logs.can_open_logs_folder())
-        self._apply_web_rows()
+        return loader
 
+    def _attach_info_panel(self) -> None:
+        """Makes the info panel's widgets children of its long-lived root."""
         panel = self.panel_manager["game"]
         for name in INFO_PANEL_OBJECTS:
             panel[name].set_parent(self.info_panel.root)
 
-        panel["selection_mode_button"].set_base_state(
-            "on" if self.tile_selector.is_active else "off"
-        )
-        close_button = panel["close_button"]
+    def _draw_close_cross(self) -> None:
+        """Paints the cross on the info panel's close button, in both its faces."""
+        close_button = self.panel_manager["game"]["close_button"]
         # The cross scales with the button and sits in the middle of it.
         for images, key in (
             (close_button.images, "cross_white"),
@@ -540,6 +571,8 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
                 ),
             )
 
+    def _build_menu_controllers(self) -> None:
+        """The keyboard navigation of the menu, play, settings and thanks panels."""
         switch_up = self.assets.sound_path("switch_up")
         switch_down = self.assets.sound_path("switch_down")
         menu_buttons = [
@@ -568,6 +601,10 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             switch_down,
         )
 
+    def _bind_money_display(self) -> None:
+        """Paints the cash display and ties the odometer and the floating texts to the
+        freshly built widgets."""
+        panel = self.panel_manager["game"]
         apply_cash_display(
             panel["money_panel"],
             panel["money_icon"],
@@ -595,7 +632,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.money_listener = self._on_money_changed
         self.player.add_money_listener(self.money_listener)
         self.odometer.snap(format_money(self.player.money))
-        self._panels_built = True
 
     def _on_money_changed(self, money: int) -> None:
         direction = 1 if money > self.shown_money else -1
@@ -626,34 +662,39 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
 
     def update_button_texts(self) -> None:
         panel = self.panel_manager["game"]
-        tilemap = self._tilemap
-
-        if tilemap.is_max_size():
-            panel["expand_button_text"].set_text(tr("game.max_size"), state="hover")
-        else:
-            panel["expand_button_text"].set_text(
-                format_money(tilemap.get_expand_cost()), state="hover"
-            )
-
-        full = self._board_is_full()
-        for name, cost in (
-            ("build_button_text", self.buildings.get_build_cost()),
-            ("boost_button_text", self.buildings.get_booster_cost()),
+        for name, text in (
+            ("expand_button_text", self._expand_hover_text()),
+            ("build_button_text", self._build_hover_text()),
+            ("boost_button_text", self._boost_hover_text()),
+            ("next_age_button_text", self._next_age_hover_text()),
         ):
-            hover = tr("game.tiles_full") if full else format_money(cost)
-            if name == "boost_button_text" and not self.tasks.boost_unlocked:
-                hover = tr("game.locked")
-            panel[name].set_text(hover, state="hover")
+            panel[name].set_text(text, state="hover")
 
+    def _expand_hover_text(self) -> str:
+        tilemap = self._tilemap
+        if tilemap.is_max_size():
+            return tr("game.max_size")
+        return format_money(tilemap.get_expand_cost())
+
+    def _build_hover_text(self) -> str:
+        if self._board_is_full():
+            return tr("game.tiles_full")
+        return format_money(self.buildings.get_build_cost())
+
+    def _boost_hover_text(self) -> str:
+        if not self.tasks.boost_unlocked:
+            return tr("game.locked")
+        if self._board_is_full():
+            return tr("game.tiles_full")
+        return format_money(self.buildings.get_booster_cost())
+
+    def _next_age_hover_text(self) -> str:
         if self.buildings.age_number == self.buildings.max_age_number:
-            panel["next_age_button_text"].set_text(tr("game.max_age"), state="hover")
-        elif not self.tasks.all_done():
+            return tr("game.max_age")
+        if not self.tasks.all_done():
             # Open tasks lock NEXT AGE however much cash there is.
-            panel["next_age_button_text"].set_text(tr("game.locked"), state="hover")
-        else:
-            panel["next_age_button_text"].set_text(
-                format_money(self.tasks.next_age_cost()), state="hover"
-            )
+            return tr("game.locked")
+        return format_money(self.tasks.next_age_cost())
 
     def handle_event(self, event: pygame.Event) -> None:
         super().handle_event(event)
@@ -743,17 +784,25 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             return shown if shown is not None and shown.is_booster else None
         if self.panel_manager.current_panel != "game":
             return None
+        under_mouse = self._building_under_mouse()
+        if under_mouse is not None:
+            return under_mouse if under_mouse.is_booster else None
+        if pygame.time.get_ticks() < self._placed_until:
+            return self._placed_booster  # just placed with BOOST: lit for a moment
+        return None
+
+    def _building_under_mouse(self) -> Building | None:
+        """The building whose sprite is in front under the mouse, else the booster whose
+        tile the mouse is on."""
         position = self.mouse.position
         # The sprite in front wins: walk front to back and stop at the first opaque pixel under
         # the mouse; a booster lights its tiles only if that sprite is a booster.
         for building in reversed(self.buildings):
             if building.is_over(position):
-                return building if building.is_booster else None
+                return building
         for booster in self.buildings.boosters_on_board():
             if booster.tile.is_mouse_over(position):
                 return booster
-        if pygame.time.get_ticks() < self._placed_until:
-            return self._placed_booster  # just placed with BOOST: lit for a moment
         return None
 
     def _highlight_boosted_tiles(self) -> None:
@@ -1142,6 +1191,12 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
     def _apply_web_rows(self) -> None:
         if not web.is_web():
             return
+        self._apply_web_continue()
+        self._hide_web_rows()
+
+    def _apply_web_continue(self) -> None:
+        """Hides Continue while the stored save can't be read, and moves the play menu's
+        focus to its first shown button."""
         for name in ("continue_button", "continue_button_text"):
             self.panel_manager["play"][name].active = not self.web_save_invalid
         if controller := self.menu_controllers.get("play"):
@@ -1149,6 +1204,9 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
                 button.focused = False
             controller.buttons = self._play_buttons()
             controller.buttons[0].focused = True
+
+    def _hide_web_rows(self) -> None:
+        """Hides the settings rows the browser has no use for."""
         for panel_name, prefix in (
             ("display_settings", "window_size"),
             ("game_settings", "skip_intro"),

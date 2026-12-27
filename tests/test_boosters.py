@@ -325,3 +325,87 @@ def test_the_booster_look_grows_over_its_levels(age):
 
 def test_a_booster_has_as_many_looks_as_multipliers():
     assert sprites.level_count(booster=True) == BoosterConfig.load(AGES).max_level
+
+
+def _booster_section(**changes) -> dict:
+    """A valid `boosters` section with some keys replaced."""
+    section = {
+        "price": dict.fromkeys(AGES, 100),
+        "multipliers": [1.1, 1.2],
+        "shapes": dict.fromkeys(AGES, "around"),
+        "placed_highlight_ms": 0,
+    }
+    return section | changes
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"price": {}}, f"boosters: price and shape needed for age {AGES[0]!r}"),
+        ({"shapes": {}}, f"boosters: price and shape needed for age {AGES[0]!r}"),
+        (
+            {"price": dict.fromkeys(AGES, 0)},
+            f"boosters: the price for {AGES[0]!r} must be a positive integer",
+        ),
+        (
+            {"price": dict.fromkeys(AGES, True)},
+            f"boosters: the price for {AGES[0]!r} must be a positive integer",
+        ),
+        (
+            {"placed_highlight_ms": -1},
+            "boosters: placed_highlight_ms must be a whole number, 0 or more",
+        ),
+        (
+            {"placed_highlight_ms": 1.5},
+            "boosters: placed_highlight_ms must be a whole number, 0 or more",
+        ),
+        (
+            {"shapes": dict.fromkeys(AGES, "star")},
+            "boosters: unknown shape 'star'",
+        ),
+        ({"multipliers": []}, "boosters: multipliers must be finite numbers above 1"),
+        (
+            {"multipliers": [1.1, 1.0]},
+            "boosters: multipliers must be finite numbers above 1",
+        ),
+        (
+            {"multipliers": [1.1, float("inf")]},
+            "boosters: multipliers must be finite numbers above 1",
+        ),
+        (
+            {"multipliers": [1.1]},
+            "boosters: 1 multipliers in settings.yaml but 2 booster levels in "
+            "config/buildings.yaml",
+        ),
+        # The checks run in this order: with several mistakes, the first one is reported.
+        (
+            {"price": dict.fromkeys(AGES, 0), "shapes": {}},
+            f"boosters: price and shape needed for age {AGES[0]!r}",
+        ),
+        (
+            {"price": dict.fromkeys(AGES, 0), "placed_highlight_ms": -1},
+            f"boosters: the price for {AGES[0]!r} must be a positive integer",
+        ),
+        (
+            {"placed_highlight_ms": -1, "shapes": dict.fromkeys(AGES, "star")},
+            "boosters: placed_highlight_ms must be a whole number, 0 or more",
+        ),
+        (
+            {"shapes": dict.fromkeys(AGES, "star"), "multipliers": []},
+            "boosters: unknown shape 'star'",
+        ),
+        (
+            {"multipliers": [1.0]},
+            "boosters: multipliers must be finite numbers above 1",
+        ),
+    ],
+)
+def test_a_bad_booster_section_is_rejected_with_its_message(changes, message):
+    with pytest.raises(ValueError) as error:
+        BoosterConfig.from_dict(_booster_section(**changes), AGES, 2)
+    assert str(error.value) == message
+
+
+def test_a_valid_booster_section_is_accepted():
+    config = BoosterConfig.from_dict(_booster_section(), AGES, 2)
+    assert config.max_level == 2

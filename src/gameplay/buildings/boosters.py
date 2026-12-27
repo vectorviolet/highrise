@@ -50,35 +50,11 @@ class BoosterConfig:
             shapes=dict(data["shapes"]),
             placed_highlight_ms=data["placed_highlight_ms"],
         )
-        for age in ages:
-            if age not in config.price or age not in config.shapes:
-                raise ValueError(f"boosters: price and shape needed for age {age!r}")
-        for age in ages:
-            price = config.price[age]
-            if not _is_number(price, int) or price <= 0:
-                raise ValueError(
-                    f"boosters: the price for {age!r} must be a positive integer"
-                )
-        if (
-            not _is_number(config.placed_highlight_ms, int)
-            or config.placed_highlight_ms < 0
-        ):
-            raise ValueError(
-                "boosters: placed_highlight_ms must be a whole number, 0 or more"
-            )
-        for shape in config.shapes.values():
-            if shape not in SHAPES:
-                raise ValueError(f"boosters: unknown shape {shape!r}")
-        if not config.multipliers or not all(
-            _is_number(m, (int, float)) and math.isfinite(m) and m > 1
-            for m in config.multipliers
-        ):
-            raise ValueError("boosters: multipliers must be finite numbers above 1")
-        if len(config.multipliers) != looks:
-            raise ValueError(
-                f"boosters: {len(config.multipliers)} multipliers in settings.yaml but "
-                f"{looks} booster levels in config/buildings.yaml"
-            )
+        _require_entries(config, ages)
+        _require_prices(config, ages)
+        _require_highlight_time(config)
+        _require_shapes(config)
+        _require_multipliers(config, looks)
         return config
 
     @classmethod
@@ -102,3 +78,47 @@ class BoosterConfig:
     ) -> bool:
         """Whether a booster of `age` at `origin` (row, column) covers the `target` tile."""
         return SHAPES[self.shapes[age]](target[0] - origin[0], target[1] - origin[1])
+
+
+def _require_entries(config: BoosterConfig, ages: list[str]) -> None:
+    for age in ages:
+        if age not in config.price or age not in config.shapes:
+            raise ValueError(f"boosters: price and shape needed for age {age!r}")
+
+
+def _require_prices(config: BoosterConfig, ages: list[str]) -> None:
+    for age in ages:
+        price = config.price[age]
+        if not _is_number(price, int) or price <= 0:
+            raise ValueError(
+                f"boosters: the price for {age!r} must be a positive integer"
+            )
+
+
+def _require_highlight_time(config: BoosterConfig) -> None:
+    if (
+        not _is_number(config.placed_highlight_ms, int)
+        or config.placed_highlight_ms < 0
+    ):
+        raise ValueError(
+            "boosters: placed_highlight_ms must be a whole number, 0 or more"
+        )
+
+
+def _require_shapes(config: BoosterConfig) -> None:
+    for shape in config.shapes.values():
+        if shape not in SHAPES:
+            raise ValueError(f"boosters: unknown shape {shape!r}")
+
+
+def _require_multipliers(config: BoosterConfig, looks: int) -> None:
+    if not config.multipliers or not all(
+        _is_number(m, (int, float)) and math.isfinite(m) and m > 1
+        for m in config.multipliers
+    ):
+        raise ValueError("boosters: multipliers must be finite numbers above 1")
+    if len(config.multipliers) != looks:
+        raise ValueError(
+            f"boosters: {len(config.multipliers)} multipliers in settings.yaml but "
+            f"{looks} booster levels in config/buildings.yaml"
+        )
