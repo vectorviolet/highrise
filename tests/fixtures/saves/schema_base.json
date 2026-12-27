@@ -1,0 +1,26 @@
+{
+  "new": [
+    "CREATE TABLE buildings(level INTEGER, row INTEGER, column INTEGER, door_side TEXT, booster INTEGER NOT NULL DEFAULT 0, income_fraction REAL NOT NULL DEFAULT 0)",
+    "CREATE TABLE game(age_number INTEGER, size INTEGER, money INTEGER, music_volume INTEGER, sfx_volume INTEGER)",
+    "CREATE TABLE settings(language TEXT, skip_intro INTEGER, ui_scale INTEGER NOT NULL DEFAULT 100, master_volume REAL NOT NULL DEFAULT 1.0, version_label INTEGER NOT NULL DEFAULT 1)",
+    "CREATE TABLE tasks(done TEXT NOT NULL DEFAULT '', boost_unlocked INTEGER NOT NULL DEFAULT 0)"
+  ],
+  "oldest": [
+    "CREATE TABLE buildings(level INTEGER, row INTEGER, column INTEGER, door_side TEXT, booster INTEGER NOT NULL DEFAULT 0, income_fraction REAL NOT NULL DEFAULT 0)",
+    "CREATE TABLE game(age_number INTEGER, size INTEGER, money INTEGER, music_volume INTEGER, sfx_volume INTEGER)",
+    "CREATE TABLE settings(language TEXT, skip_intro INTEGER, ui_scale INTEGER NOT NULL DEFAULT 100, master_volume REAL NOT NULL DEFAULT 1.0, version_label INTEGER NOT NULL DEFAULT 1)",
+    "CREATE TABLE tasks(done TEXT NOT NULL DEFAULT '', boost_unlocked INTEGER NOT NULL DEFAULT 0)"
+  ],
+  "v1.0.0": [
+    "CREATE TABLE buildings(level INTEGER, row INTEGER, column INTEGER, door_side TEXT, booster INTEGER NOT NULL DEFAULT 0, income_fraction REAL NOT NULL DEFAULT 0)",
+    "CREATE TABLE game(age_number INTEGER, size INTEGER, money INTEGER, music_volume INTEGER, sfx_volume INTEGER)",
+    "CREATE TABLE settings(language TEXT, skip_intro INTEGER, ui_scale INTEGER NOT NULL DEFAULT 100, master_volume REAL NOT NULL DEFAULT 1.0, version_label INTEGER NOT NULL DEFAULT 1)",
+    "CREATE TABLE tasks(done TEXT NOT NULL DEFAULT '', boost_unlocked INTEGER NOT NULL DEFAULT 0)"
+  ],
+  "v1.1.0": [
+    "CREATE TABLE buildings(level INTEGER, row INTEGER, column INTEGER, door_side TEXT, booster INTEGER NOT NULL DEFAULT 0, income_fraction REAL NOT NULL DEFAULT 0)",
+    "CREATE TABLE game(age_number INTEGER, size INTEGER, money INTEGER, music_volume INTEGER, sfx_volume INTEGER)",
+    "CREATE TABLE settings(language TEXT, skip_intro INTEGER, ui_scale INTEGER NOT NULL DEFAULT 100, master_volume REAL NOT NULL DEFAULT 1.0, version_label INTEGER NOT NULL DEFAULT 1)",
+    "CREATE TABLE tasks(done TEXT NOT NULL DEFAULT '', boost_unlocked INTEGER NOT NULL DEFAULT 0)"
+  ]
+}

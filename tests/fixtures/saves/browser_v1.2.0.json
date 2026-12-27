@@ -1,0 +1,53 @@
+{
+  "highrise-save": {
+    "age": 2,
+    "size": 6,
+    "money": 777777,
+    "tasks_done": [
+      0
+    ],
+    "boost_unlocked": true,
+    "buildings": [
+      {
+        "level": 7,
+        "row": 1,
+        "column": 1,
+        "door_side": "left",
+        "booster": false,
+        "income_fraction": 0.9
+      },
+      {
+        "level": 2,
+        "row": 2,
+        "column": 2,
+        "door_side": "right",
+        "booster": false,
+        "income_fraction": 0.0
+      },
+      {
+        "level": 4,
+        "row": 3,
+        "column": 4,
+        "door_side": "left",
+        "booster": true,
+        "income_fraction": 0.0
+      },
+      {
+        "level": 1,
+        "row": 6,
+        "column": 6,
+        "door_side": "right",
+        "booster": false,
+        "income_fraction": 0.375
+      }
+    ]
+  },
+  "highrise-settings": {
+    "language": "en",
+    "ui_scale": 125,
+    "version_label": false,
+    "master_volume": 0.5,
+    "music_volume": 0.8,
+    "sfx_volume": 0.1
+  }
+}
