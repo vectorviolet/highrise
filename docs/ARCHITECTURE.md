@@ -40,6 +40,10 @@ saves and settings, delegating to `GamePersistenceMixin` in `game_persistence.py
 SQLite save, settings and loading). `Game` itself builds the panels, owns the buildings, tasks, audio and
 effects, and ties them together; the pieces below don't import it, they get callbacks.
 
+The four Settings pages belong to `SettingsScreens` (`settings_screens.py`, `Game.settings_screens`):
+their clicks, setters, labels and the volumes Cancel goes back to. `Game` keeps the values and saves
+them; what the screens use of it is the `SettingsHost` protocol in the same file.
+
 The session log is pygamine's `logs` (`app/session_log.py`, called by both entry points before the
 window opens). `__main__.py` runs `main` through `logs.run_guarded`, so a crash is logged and shows one
 message box.

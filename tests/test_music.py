@@ -14,7 +14,8 @@ import pytest
 import yaml
 
 import pygamine
-from app.game import MUSIC_KEY, MUSIC_VOLUME_OBJECTS, Game, format_volume, has_sound
+from app.game import MUSIC_KEY, MUSIC_VOLUME_OBJECTS, Game, has_sound
+from app.settings_screens import format_volume
 
 MANIFEST = "config/assets.yaml"
 
@@ -51,7 +52,7 @@ def game(monkeypatch, tmp_path: Path) -> Game:
 def click(game: Game, button) -> None:
     game.mouse.position = button.rect.center
     for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-        game.handle_audio_settings_events(
+        game.settings_screens.handle_audio_settings_events(
             pygame.event.Event(kind, button=1, pos=button.rect.center)
         )
 

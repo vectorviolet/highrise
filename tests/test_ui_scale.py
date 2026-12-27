@@ -60,7 +60,7 @@ def test_stepping_stops_at_both_ends():
 
 def test_the_scale_is_saved_the_moment_it_changes_and_survives_a_restart():
     game = started_game()
-    game.set_ui_scale(80)
+    game.settings_screens.set_ui_scale(80)
 
     restarted = started_game()
 
@@ -73,7 +73,7 @@ def test_an_unknown_scale_is_rejected_before_anything_changes():
     game = started_game()
 
     with pytest.raises(ValueError):
-        game.set_ui_scale(95)
+        game.settings_screens.set_ui_scale(95)
 
     assert game.ui_scale == DEFAULT_UI_SCALE
     assert game.load_settings().ui_scale == DEFAULT_UI_SCALE
@@ -81,7 +81,7 @@ def test_an_unknown_scale_is_rejected_before_anything_changes():
 
 def test_reset_restores_the_default_and_saves_it():
     game = started_game()
-    game.set_ui_scale(125)
+    game.settings_screens.set_ui_scale(125)
 
     click(game, "ui_scale_reset_button")
 
@@ -97,7 +97,7 @@ def test_reset_restores_the_default_and_saves_it():
 @pytest.mark.parametrize("scale", UI_SCALES)
 def test_the_buttons_of_a_scaled_page_hit_the_right_widget(resolution, scale):
     game = started_game(resolution)
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
 
     click(game, "ui_scale_plus_button")
     assert game.ui_scale == step_ui_scale(scale, 1)
@@ -116,7 +116,7 @@ def test_the_buttons_of_a_scaled_page_hit_the_right_widget(resolution, scale):
 def test_every_panel_stays_on_screen_and_its_text_fits(language, resolution, scale):
     game = started_game(resolution)
     localization.set_language(language)
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
     screen = pygame.Rect((0, 0), game.size)
 
     for panel in PANELS:
@@ -141,7 +141,7 @@ def test_the_hud_bar_hugs_the_bottom_edge_and_the_world_is_not_scaled(scale):
     default = started_game()
     reference = default.panel_manager["game"]["tiles"][0][0].rect.size
     game = started_game()
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
     panel = game.panel_manager["game"]
 
     assert panel["game_panel"].rect.bottom == game.size[1] - round(15 * scale / 100)
@@ -160,7 +160,7 @@ def test_a_scale_change_leaves_the_world_alone():
     money = game.player.money
 
     for scale in (80, 125, 100):
-        game.set_ui_scale(scale)
+        game.settings_screens.set_ui_scale(scale)
 
     assert all(a is b for a, b in zip(game.buildings, before)) and len(
         game.buildings
@@ -178,7 +178,7 @@ def test_rebuilding_the_panels_does_not_pile_up_children_on_the_info_panel_root(
     assert count > 0
 
     for scale in (80, 90, 100, 110, 125, 80, 100):
-        game.set_ui_scale(scale)
+        game.settings_screens.set_ui_scale(scale)
 
     assert len(game.info_panel.root._children) == count
 
@@ -186,7 +186,7 @@ def test_rebuilding_the_panels_does_not_pile_up_children_on_the_info_panel_root(
 @pytest.mark.parametrize("scale", UI_SCALES)
 def test_on_a_taller_canvas_the_layout_follows_the_canvas(scale):
     game = started_game((1920, 1080))
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
     menu = game.panel_manager["menu"]["menu_panel"].rect.copy()
     button = game.panel_manager["menu"]["play_button"].rect.copy()
     toolbar = game.panel_manager["game"]["expand_button"].rect.copy()
@@ -219,7 +219,7 @@ BACK_BUTTONS = (
 @pytest.mark.parametrize("scale", UI_SCALES)
 def test_every_back_button_is_centered_on_its_page(resolution, scale):
     game = started_game(resolution)
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
 
     window = pygame.Rect((0, 0), game.size)
     for panel, body_name, names in BACK_BUTTONS:
@@ -247,7 +247,7 @@ HEADERS = (
 @pytest.mark.parametrize("scale", UI_SCALES)
 def test_every_header_plate_is_as_wide_as_its_body_panel(scale):
     game = started_game()
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
 
     for panel, header_name, body_name in HEADERS:
         page = game.panel_manager[panel]

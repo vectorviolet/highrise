@@ -112,7 +112,7 @@ def test_the_board_and_the_saved_settings_are_logged(caplog):
 
     game.new_game()
     game.on_exit_request()  # Escape on the board saves and leaves it
-    game.change_language("tr")
+    game.settings_screens.change_language("tr")
     game.open_panel("audio_settings")
     click(game, "audio_settings", "save_button")
 

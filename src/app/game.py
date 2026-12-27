@@ -10,10 +10,8 @@ import yaml
 
 from app.action_sounds import ActionSounds
 from app.game_events import GameEventsMixin
-from app.game_persistence import (
-    DEFAULT_MASTER_VOLUME,
-    GameSettings,
-)
+from app.game_persistence import GameSettings
+from app.settings_screens import SettingsScreens
 from app.web_persistence import WebPersistenceMixin
 from domain.player import Player
 from gameplay.buildings import sprites
@@ -30,7 +28,6 @@ from pygamine import ALPHA_BLIT
 from pygamine.app import logs
 from pygamine import web
 from pygamine import Application
-from pygamine import clamp01
 from pygamine import AssetManager
 from pygamine import packaged_data_dir
 from pygamine import PanelLoader
@@ -55,7 +52,7 @@ from ui.info_panel import InfoPanel
 from ui.money_format import format_money
 from ui.odometer import Odometer
 from ui.task_list import TaskRow, render_task_list
-from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES, step_ui_scale
+from ui.ui_scale import DEFAULT_UI_SCALE
 from util.paths import GAME_NAME, LANG_FOLDER, resource_path
 
 if TYPE_CHECKING:
@@ -133,13 +130,6 @@ BACK_TARGETS = {
     "thanks": "menu",
 }
 
-# Localization keys (config/lang/*.yaml) of the window-mode labels.
-WINDOW_MODE_KEYS = {
-    "fullscreen": "display_settings.modes.fullscreen",
-    "borderless": "display_settings.modes.borderless",
-    "windowed": "display_settings.modes.windowed",
-}
-
 
 def has_sound(assets: AssetManager, key: str) -> bool:
     """Whether the asset manifest declares the sound `key`."""
@@ -148,18 +138,6 @@ def has_sound(assets: AssetManager, key: str) -> bool:
     except KeyError:
         return False
     return True
-
-
-def format_percent(value: int) -> str:
-    """A percentage as text in the current language's format ("50%", Turkish
-    "%50"): the sign's place comes from the `common.percent` key."""
-    return tr("common.percent", value=value)
-
-
-def format_volume(volume: float) -> str:
-    """A volume in [0, 1] as the settings label text, e.g. 0.5 -> "50%".
-    Values outside [0, 1] are clamped first."""
-    return format_percent(round(clamp01(volume) * 100))
 
 
 class Game(GameEventsMixin, WebPersistenceMixin, Application):
@@ -234,6 +212,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.tile_selector = TileSelector(self.tilemap, self.mouse, self.buildings)
         self.cloud_animation = OneShotCloudAnimation(self.size)
         self._init_desktop()
+        self.settings_screens = SettingsScreens(self, self._clicked, self._activate)
 
         self.handlers = self._handler_table()
         self.menu_controllers: dict = {}
@@ -289,9 +268,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.audio = GameAudio()
         self.default_music_volume = audio["default_music_volume"]
         self.default_sfx_volume = audio["default_sfx_volume"]
-        self.old_master_volume = DEFAULT_MASTER_VOLUME
-        self.old_music_volume = self.default_music_volume
-        self.old_sfx_volume = self.default_sfx_volume
 
         self.background_music_sound_path = (
             self.assets.sound_path(MUSIC_KEY)
@@ -307,10 +283,10 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         return {
             "menu": self.handle_menu_events,
             "play": self.handle_play_events,
-            "settings": self.handle_settings_events,
-            "display_settings": self.handle_display_settings_events,
-            "audio_settings": self.handle_audio_settings_events,
-            "game_settings": self.handle_game_settings_events,
+            "settings": self.settings_screens.handle_settings_events,
+            "display_settings": self.settings_screens.handle_display_settings_events,
+            "audio_settings": self.settings_screens.handle_audio_settings_events,
+            "game_settings": self.settings_screens.handle_game_settings_events,
             "credits": self.handle_credits_events,
             "game": self.handle_game_events,
             "thanks": self.handle_thanks_events,
@@ -761,7 +737,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             fullscreen = self.window_mode == "fullscreen"
             if fullscreen != self._shown_fullscreen:
                 self._shown_fullscreen = fullscreen
-                self.set_window_mode_label()
+                self.settings_screens.set_window_mode_label()
 
     def _update_tasks(self) -> None:
         """Measures and latches the tasks; a newly done one updates the buttons' texts (BOOST
@@ -901,7 +877,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         if panel == "menu":
             self.open_panel("exit")
         elif panel == "audio_settings":
-            self._revert_audio_settings()
+            self.settings_screens.revert_audio_settings()
             self.open_panel("settings")
         elif panel == "game":
             if self.info_panel.is_active:
@@ -1110,15 +1086,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         labels the game sets from code. Touches nothing but texts."""
         self.odometer.snap(format_money(self.player.money))
         self.update_button_texts()
-        self.set_master_label(self.audio.master_volume())
-        self.set_music_label(self.audio.music_volume())
-        self.set_sfx_label(self.audio.sfx_volume())
-        self.set_window_size_label()
-        self.set_window_mode_label()
-        self.set_language_label()
-        self.set_skip_intro_label()
-        self.set_ui_scale_label()
-        self.set_version_label_text()
+        self.settings_screens.refresh_labels()
 
     def has_save_data(self) -> bool:
         if web.is_web():
@@ -1130,44 +1098,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             self.open_panel("play")
         else:
             self.new_game()
-
-    # ── audio-settings UI labels (volume → `format_percent` text on a panel widget) ──
-
-    def set_master_label(self, volume: float) -> None:
-        self.panel_manager["audio_settings"]["master_volume_entry_text"].set_text(
-            format_volume(volume)
-        )
-
-    def set_music_label(self, volume: float) -> None:
-        self.panel_manager["audio_settings"]["music_volume_entry_text"].set_text(
-            format_volume(volume)
-        )
-
-    def set_sfx_label(self, volume: float) -> None:
-        self.panel_manager["audio_settings"]["sfx_volume_entry_text"].set_text(
-            format_volume(volume)
-        )
-
-    def set_window_size_label(self) -> None:
-        w, h = self.resolution
-        self.panel_manager["display_settings"]["window_size_entry_text"].set_text(
-            f"{w}x{h}"
-        )
-
-    def set_window_mode_label(self) -> None:
-        if web.is_web():
-            panel = self.panel_manager["display_settings"]
-            panel["window_mode_text"].set_text(tr("display_settings.modes.fullscreen"))
-            key = (
-                "common.enabled"
-                if self.window_mode == "fullscreen"
-                else "common.disabled"
-            )
-            panel["window_mode_entry_text"].set_text(tr(key))
-            return
-        self.panel_manager["display_settings"]["window_mode_entry_text"].set_text(
-            tr(WINDOW_MODE_KEYS[self.window_mode])
-        )
 
     def _settings_buttons(self) -> list:
         """The Settings page's buttons that are shown, top to bottom."""
@@ -1223,30 +1153,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             ):
                 panel[f"{prefix}_{suffix}"].active = False
 
-    def set_ui_scale_label(self) -> None:
-        self.panel_manager["display_settings"]["ui_scale_entry_text"].set_text(
-            format_percent(self.ui_scale)
-        )
-
-    def set_ui_scale(self, ui_scale: int) -> None:
-        """Saves a UI scale and applies it at once: the panels are rebuilt at the
-        new scale and the panel that is open stays open."""
-        if ui_scale not in UI_SCALES:
-            raise ValueError(
-                f"Unknown UI scale {ui_scale}; expected one of {UI_SCALES}"
-            )
-        if ui_scale == self.ui_scale:
-            return
-        self.save_ui_scale(ui_scale)
-        logger.info("Setting saved: UI scale %s%%", ui_scale)
-        self.ui_scale = ui_scale
-        self.version_label.ui_scale = ui_scale / 100
-        self.rebuild_panels()
-
-    def step_ui_scale(self, delta: int) -> None:
-        self.set_ui_scale(step_ui_scale(self.ui_scale, delta))
-
-    # ── game settings: language and skip intro ──
+    # ── saved settings and language ──
 
     def _apply_settings(self, settings: GameSettings) -> None:
         """Applies the saved settings at launch; an unknown saved language
@@ -1258,9 +1165,10 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.skip_intro = settings.skip_intro
         self.ui_scale = settings.ui_scale
         self.audio.set_master_volume(settings.master_volume)
-        # The label uses the game's font and follows its UI scale (see set_ui_scale). The engine's
-        # light gray is for dark backgrounds; every menu here is yellow, so it uses the dark navy of
-        # the text on yellow buttons, a little faded.
+        # The label uses the game's font and follows its UI scale (see
+        # SettingsScreens.set_ui_scale). The engine's light gray is for dark backgrounds; every
+        # menu here is yellow, so it uses the dark navy of the text on yellow buttons, a little
+        # faded.
         self.version_label.style = VersionLabelStyle(
             font_file=self.money_font_path,
             color=YELLOW_TEXT_COLOR,
@@ -1268,47 +1176,6 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         )
         self.version_label.ui_scale = self.ui_scale / 100
         self.version_label.enabled = settings.version_label
-
-    def change_language(self, code: str) -> None:
-        """Saves and applies a language at once, with no restart."""
-        if code not in localization.languages():
-            raise KeyError(f"Unknown language '{code}'")
-        self.save_language(code)
-        logger.info("Setting saved: language %s", code)
-        localization.set_language(code)
-
-    def cycle_language(self, delta: int) -> None:
-        codes = sorted(localization.languages())
-        index = codes.index(localization.language)
-        self.change_language(codes[(index + delta) % len(codes)])
-
-    def set_skip_intro(self, skip_intro: bool) -> None:
-        self.save_skip_intro(skip_intro)
-        logger.info("Setting saved: skip intro %s", skip_intro)
-        self.skip_intro = skip_intro
-        self.set_skip_intro_label()
-
-    def set_version_label(self, enabled: bool) -> None:
-        """Saves and applies the version label's switch at once."""
-        self.save_version_label(enabled)
-        logger.info("Setting saved: version label %s", enabled)
-        self.version_label.enabled = enabled
-        self.set_version_label_text()
-
-    def set_version_label_text(self) -> None:
-        key = "common.enabled" if self.version_label.enabled else "common.disabled"
-        self.panel_manager["display_settings"]["version_label_entry_text"].set_text(
-            tr(key)
-        )
-
-    def set_language_label(self) -> None:
-        self.panel_manager["game_settings"]["language_entry_text"].set_text(
-            localization.languages()[localization.language]
-        )
-
-    def set_skip_intro_label(self) -> None:
-        key = "common.enabled" if self.skip_intro else "common.disabled"
-        self.panel_manager["game_settings"]["skip_intro_entry_text"].set_text(tr(key))
 
     def watch_language(self) -> None:
         """Starts re-texting the code-built labels on a language change. Call
@@ -1326,11 +1193,4 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.odometer.snap(format_money(self.player.money))
         self.info_panel.relocalize()
         self.update_button_texts()
-        self.set_master_label(self.audio.master_volume())
-        self.set_music_label(self.audio.music_volume())
-        self.set_sfx_label(self.audio.sfx_volume())
-        self.set_ui_scale_label()
-        self.set_version_label_text()
-        self.set_window_mode_label()
-        self.set_language_label()
-        self.set_skip_intro_label()
+        self.settings_screens.relocalize()

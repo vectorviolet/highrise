@@ -86,7 +86,7 @@ class Studio:
         )  # drawn into the frame: the pictures show it
         game.watch_language()
         if language != "en":
-            game.change_language(language)
+            game.settings_screens.change_language(language)
         self.mouse(IDLE_MOUSE)
 
     def close(self) -> None:
@@ -385,14 +385,14 @@ def next_age_checklist(studio: Studio) -> Image.Image:
 def settings_turkish(studio: Studio) -> tuple[Image.Image, Image.Image]:
     """The Display page at UI scale 125% and the Game page, both in Turkish."""
     game = studio.game
-    game.change_language("tr")
-    game.set_ui_scale(125)
+    game.settings_screens.change_language("tr")
+    game.settings_screens.set_ui_scale(125)
     studio.open("display_settings")
     display = studio.settle()
     studio.open("game_settings")
     game_page = studio.settle()
-    game.set_ui_scale(DEFAULT_UI_SCALE)
-    game.change_language("en")
+    game.settings_screens.set_ui_scale(DEFAULT_UI_SCALE)
+    game.settings_screens.change_language("en")
     return display, game_page
 
 

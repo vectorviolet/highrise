@@ -187,7 +187,7 @@ def test_the_row_is_saved_in_the_browser_too(monkeypatch):
     game._prepare_run()
     assert game.load_settings().version_label
 
-    game.set_version_label(False)
+    game.settings_screens.set_version_label(False)
 
     assert not game.load_settings().version_label
     assert not game.web_settings.load()["version_label"]
@@ -209,7 +209,7 @@ def test_the_row_is_translated(language):
 @pytest.mark.parametrize("scale", UI_SCALES)
 def test_the_label_follows_the_ui_scale_and_covers_no_menu_button(resolution, scale):
     game = started_game(resolution)
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
 
     assert game.version_label.ui_scale == scale / 100
     for panel in MENU_PANELS:
