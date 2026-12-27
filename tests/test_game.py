@@ -150,6 +150,21 @@ def make_panels() -> FakePanelManager:
     return panel
 
 
+def _attach_fakes(game, assets) -> None:
+    """The sounds and UI plumbing a bare Game needs, as fakes."""
+    game.audio = FakeAudio()
+    game.click_sound_path = "assets/sfx/click.ogg"
+    game.go_back_sound_path = "assets/sfx/back.ogg"
+    game.merge_sound_path = assets.sound_path("merge")
+    game.panel_manager = make_panels()
+    game.cloud_animation = SimpleNamespace(
+        create_clouds=Spy(), update=Spy(), draw=Spy()
+    )
+    game.info_panel = SimpleNamespace(
+        is_active=False, building=None, close=Spy(), relocalize=Spy()
+    )
+
+
 def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     game = object.__new__(Game)
     game.assets = assets
@@ -177,19 +192,9 @@ def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     game.max_building_level = MAX_BUILDING_LEVEL
     game.starting_money = starting_money
     game.tile_selector = SimpleNamespace(is_active=False, tilemap=game.tilemap)
-    game.audio = FakeAudio()
-    game.click_sound_path = "assets/sfx/click.ogg"
-    game.go_back_sound_path = "assets/sfx/back.ogg"
-    game.merge_sound_path = assets.sound_path("merge")
+    _attach_fakes(game, assets)
     game.action_sounds = ActionSounds.from_config(settings["action_sounds"], assets)
     game.sell_effect = DustBursts(DustConfig.from_dict(settings["sell_effect"]))
-    game.panel_manager = make_panels()
-    game.cloud_animation = SimpleNamespace(
-        create_clouds=Spy(), update=Spy(), draw=Spy()
-    )
-    game.info_panel = SimpleNamespace(
-        is_active=False, building=None, close=Spy(), relocalize=Spy()
-    )
     game.old_master_volume = 1.0
     game.old_music_volume = 0.5
     game.old_sfx_volume = 0.5
@@ -1016,6 +1021,11 @@ def test_run_resets_the_session_ui_and_opens_the_menu(assets, monkeypatch):
     assert len(game.update_button_texts.calls) >= 1
     assert len(game.info_panel.close.calls) == 1
     assert game.panel_manager.current_panel == "menu"
+    _assert_session_labels(game)
+
+
+def _assert_session_labels(game) -> None:
+    """The settings labels of the test_run_... session."""
     labels = game.panel_manager["audio_settings"]
     assert labels["music_volume_entry_text"].text == "20%"
     assert labels["sfx_volume_entry_text"].text == "70%"

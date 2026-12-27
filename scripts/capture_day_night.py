@@ -113,6 +113,65 @@ def closeup(studio: "cr.Studio", out: Path) -> None:
     print(f"Captured {path}")
 
 
+def _perf_cases(names: tuple[str, ...]) -> tuple:
+    """(label, look, time of day, the day/night objects shown) for each measured case."""
+    no_stars = tuple(n for n in names if n != "stars")
+    return (
+        ("off", None, 0.0, ()),
+        ("A night, with stars", "a", 0.0, names),
+        ("B night, no stars", "b", 0.0, no_stars),
+        ("B night, with stars", "b", 0.0, names),
+        ("B day", "b", 0.5, names),
+        ("A sunset, sky gradient", "a", 0.75, names),
+        ("A golden hour, sky gradient", "a", 0.70, names),
+    )
+
+
+def _show_perf_case(game, look: str | None, time_of_day: float) -> None:
+    """Puts the look and the time of day on screen."""
+    if look is None:  # the clouds back to their own opacity, as if it were off
+        for cloud in game.panel_manager["game"]["clouds"]:
+            image = cloud.require_component(SpriteRenderer2D).require_image()
+            image.set_alpha(255)
+    else:
+        game.day_night.look, game.day_night.time = look, time_of_day
+
+
+def _draw_median(game) -> float:
+    """The median time (ms) of 50 draws, after 10 warm-up ones."""
+    time.sleep(PERF_COOLDOWN)
+    samples = []
+    for _ in range(60):
+        start = time.perf_counter()
+        game.draw()
+        samples.append((time.perf_counter() - start) * 1000)
+    return statistics.median(samples[10:])
+
+
+def _print_draw_medians(game) -> None:
+    """Prints each case's best median draw time over the rounds."""
+    panel = game.panel_manager["game"]
+    names = (
+        "sky",
+        "stars",
+        "sun",
+        "cloud_fade",
+        "day_night",
+        "lit_windows",
+        "moon",
+    )
+    best: dict[str, float] = {}
+    for _ in range(PERF_ROUNDS):
+        for label, look, time_of_day, active in _perf_cases(names):
+            for name in names:
+                panel[name].active = name in active
+            _show_perf_case(game, look, time_of_day)
+            median = _draw_median(game)
+            best[label] = min(best.get(label, median), median)
+    for label, median in best.items():
+        print(f"{label}: draw median {median:.2f} ms")
+
+
 def perf() -> None:
     """Median frame time of the whole `Game.draw()` per case. A laptop slows down under a
     long load, so the cases are interleaved over several rounds and the best median is kept."""
@@ -124,51 +183,7 @@ def perf() -> None:
         assert day_night is not None
         day_night.paused = True
         print(f"canvas {game.window.get_size()}, {len(game.buildings)} buildings")
-        panel = game.panel_manager["game"]
-        names = (
-            "sky",
-            "stars",
-            "sun",
-            "cloud_fade",
-            "day_night",
-            "lit_windows",
-            "moon",
-        )
-        no_stars = tuple(n for n in names if n != "stars")
-        cases = (
-            ("off", None, 0.0, ()),
-            ("A night, with stars", "a", 0.0, names),
-            ("B night, no stars", "b", 0.0, no_stars),
-            ("B night, with stars", "b", 0.0, names),
-            ("B day", "b", 0.5, names),
-            ("A sunset, sky gradient", "a", 0.75, names),
-            ("A golden hour, sky gradient", "a", 0.70, names),
-        )
-        best: dict[str, float] = {}
-        for _ in range(PERF_ROUNDS):
-            for label, look, time_of_day, active in cases:
-                for name in names:
-                    panel[name].active = name in active
-                if (
-                    look is None
-                ):  # the clouds back to their own opacity, as if it were off
-                    for cloud in panel["clouds"]:
-                        image = cloud.require_component(
-                            SpriteRenderer2D
-                        ).require_image()
-                        image.set_alpha(255)
-                if look is not None:
-                    day_night.look, day_night.time = look, time_of_day
-                time.sleep(PERF_COOLDOWN)
-                samples = []
-                for _ in range(60):
-                    start = time.perf_counter()
-                    game.draw()
-                    samples.append((time.perf_counter() - start) * 1000)
-                median = statistics.median(samples[10:])
-                best[label] = min(best.get(label, median), median)
-        for label, median in best.items():
-            print(f"{label}: draw median {median:.2f} ms")
+        _print_draw_medians(game)
     finally:
         studio.close()
 

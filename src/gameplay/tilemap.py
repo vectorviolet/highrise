@@ -48,22 +48,6 @@ class Tilemap(list[list[Tile]]):
             self.column_count == self.max_column_count
         )
 
-    def expand_rows(self) -> None:
-        if self.row_count < self.max_row_count:
-            self.size = self.row_count, self.column_count = (
-                self.row_count + 1,
-                self.column_count,
-            )
-            self.create()
-
-    def expand_columns(self) -> None:
-        if self.column_count < self.max_column_count:
-            self.size = self.row_count, self.column_count = (
-                self.row_count,
-                self.column_count + 1,
-            )
-            self.create()
-
     def draw(self, surface: Surface) -> None:
         for tile in self.tiles():
             tile.draw(surface)

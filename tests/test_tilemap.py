@@ -44,25 +44,6 @@ def test_expand_cost_scales_with_current_row_count(assets):
     assert tm.get_expand_cost() == (4 + 1) * 100
 
 
-def test_expand_rows_only_grows_rows(assets):
-    tm = Tilemap(size=3, max_size=7)
-    tm.expand_rows()
-    assert (tm.row_count, tm.column_count) == (4, 3)
-
-
-def test_expand_rows_stops_at_max_row_count(assets):
-    tm = Tilemap(size=3, max_size=7)
-    tm.max_row_count = 3  # already at its own cap, independent of column cap
-    tm.expand_rows()
-    assert tm.row_count == 3
-
-
-def test_expand_columns_only_grows_columns(assets):
-    tm = Tilemap(size=3, max_size=7)
-    tm.expand_columns()
-    assert (tm.row_count, tm.column_count) == (3, 4)
-
-
 def test_no_tile_selected_on_a_fresh_tilemap(assets):
     tm = Tilemap(size=3, max_size=7)
     assert tm.has_selected_tile() is False
