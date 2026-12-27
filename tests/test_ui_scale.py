@@ -76,7 +76,7 @@ def test_an_unknown_scale_is_rejected_before_anything_changes():
         game.settings_screens.set_ui_scale(95)
 
     assert game.ui_scale == DEFAULT_UI_SCALE
-    assert game.load_settings().ui_scale == DEFAULT_UI_SCALE
+    assert game.saves.load_settings().ui_scale == DEFAULT_UI_SCALE
 
 
 def test_reset_restores_the_default_and_saves_it():
@@ -86,7 +86,7 @@ def test_reset_restores_the_default_and_saves_it():
     click(game, "ui_scale_reset_button")
 
     assert game.ui_scale == DEFAULT_UI_SCALE
-    assert game.load_settings().ui_scale == DEFAULT_UI_SCALE
+    assert game.saves.load_settings().ui_scale == DEFAULT_UI_SCALE
     assert game.panel_manager["display_settings"]["ui_scale_entry_text"].text == (
         f"{DEFAULT_UI_SCALE}%"
     )

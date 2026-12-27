@@ -15,12 +15,8 @@ import pytest
 import yaml
 
 from app.game import WEB_FPS, Game
-from app.web_persistence import (
-    _STORAGE_NOTICE_TEXT,
-    AUTOSAVE_DELAY_MS,
-    AUTOSAVE_INTERVAL_MS,
-    STORAGE_NOTICE_REPEAT_MS,
-)
+from app.autosave import AUTOSAVE_DELAY_MS, AUTOSAVE_INTERVAL_MS
+from app.storage_notices import STORAGE_NOTICE_REPEAT_MS, STORAGE_NOTICE_TEXT
 from pygamine import Application
 from pygamine.util.localization import tr
 
@@ -59,7 +55,7 @@ def test_browser_boot_does_not_import_sqlite_or_construct_splash(browser):
         sys.platform = "emscripten"
         game = Game()
         game._prepare_run()
-        assert not hasattr(game, "database")
+        assert not hasattr(game.saves, "database")
         assert game.splash is None
         assert "sqlite3" not in sys.modules
     """)
@@ -68,7 +64,7 @@ def test_browser_boot_does_not_import_sqlite_or_construct_splash(browser):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     game = boot()
-    assert not hasattr(game, "database")
+    assert not hasattr(game.saves, "database")
     assert game.splash is None
     for panel in (
         "menu",
@@ -114,19 +110,19 @@ def test_save_survives_new_game_instance_and_keeps_all_fields(browser):
     game.player.money = 4321
     game.tasks.restore({0}, True)
     game.save_game()
-    game.save_language("tr")
-    game.save_ui_scale(90)
+    game.saves.save_language("tr")
+    game.saves.save_ui_scale(90)
     game.audio.set_master_volume(0.4)
     game.audio.set_music_volume(0.3)
     game.audio.set_sfx_volume(0.2)
-    game.save_audio_settings()
+    game.saves.save_audio_settings(0.4, 0.3, 0.2)
     restored = boot()
     _assert_the_saved_session(restored)
     restored.new_game()
     fresh = boot()
     assert fresh.player.money == fresh.starting_money
     assert not fresh.buildings
-    assert fresh.load_settings().language == "tr"
+    assert fresh.saves.load_settings().language == "tr"
     assert fresh.audio.master_volume() == pytest.approx(0.4)
 
 
@@ -148,7 +144,7 @@ def _assert_the_saved_session(restored) -> None:
     assert restored.tasks.done == {0}
     assert restored.tasks.boost_unlocked
     assert restored.ui_scale == 90
-    assert restored.load_settings().language == "tr"
+    assert restored.saves.load_settings().language == "tr"
     assert restored.audio.master_volume() == pytest.approx(0.4)
     assert restored.audio.music_volume() == pytest.approx(0.3)
     assert restored.audio.sfx_volume() == pytest.approx(0.2)
@@ -351,12 +347,12 @@ def test_a_long_stall_does_not_make_the_browser_catch_up_for_ever(browser):
 
 @pytest.mark.parametrize("raw", ["{broken", "[]", "null"])
 def test_unreadable_save_is_kept_until_an_explicit_new_game(browser, raw, caplog):
-    path = boot().web_save.path.as_posix()
+    path = boot().saves.board_store.path.as_posix()
     browser.localStorage.setItem(f"pygamine:{path}", raw)
     with caplog.at_level(logging.WARNING):
         restored = boot()
     assert "unreadable" in caplog.text
-    assert restored.web_save_invalid
+    assert restored.saves.save_is_invalid
     game_notice(restored, "storage.invalid_save")
     assert not restored.buildings
     assert restored.has_save_data()
@@ -366,14 +362,14 @@ def test_unreadable_save_is_kept_until_an_explicit_new_game(browser, raw, caplog
     restored.save_game()
     assert browser.localStorage.getItem(f"pygamine:{path}") == raw
     restored.new_game()
-    assert not restored.web_save_invalid
+    assert not restored.saves.save_is_invalid
     assert restored.panel_manager["play"]["continue_button"].active
     assert browser.localStorage.getItem(f"pygamine:{path}") is None
 
 
 def test_damaged_values_are_held_to_valid_ones_before_the_board_changes(browser):
     game = boot()
-    game.web_save.save(
+    game.saves.board_store.save(
         {
             "age": 999,
             "size": 999999,
@@ -388,7 +384,7 @@ def test_damaged_values_are_held_to_valid_ones_before_the_board_changes(browser)
             ],
         }
     )
-    game.web_settings.save(
+    game.saves.settings_store.save(
         {"master_volume": None, "music_volume": "bad", "sfx_volume": []}
     )
     restored = boot()
@@ -406,18 +402,18 @@ def test_damaged_values_are_held_to_valid_ones_before_the_board_changes(browser)
 
 
 def test_bad_task_indices_are_dropped_and_the_good_one_kept(browser):
-    boot().web_save.save({"tasks_done": [0, "bad", {}, None, True, -1, 999]})
+    boot().saves.board_store.save({"tasks_done": [0, "bad", {}, None, True, -1, 999]})
     assert boot().tasks.done == {0}
 
 
 def test_corrupt_settings_are_logged_and_the_game_still_starts(browser, caplog):
     game = boot()
-    path = game.web_settings.path.as_posix()
+    path = game.saves.settings_store.path.as_posix()
     browser.localStorage.setItem(f"pygamine:{path}", "{broken")
     with caplog.at_level(logging.WARNING):
         restored = boot()
     assert "settings are unreadable" in caplog.text
-    assert restored.ui_scale == restored.load_settings().ui_scale
+    assert restored.ui_scale == restored.saves.load_settings().ui_scale
 
 
 def test_board_changes_save_after_a_short_wait(browser, monkeypatch):
@@ -452,7 +448,7 @@ def test_autosave_waits_for_a_merge_to_finish(browser, monkeypatch):
     game.request_autosave()
     now["t"] += AUTOSAVE_DELAY_MS
     assert game.buildings.is_busy()
-    game.autosave_if_due()
+    game._autosave_if_due()
     assert stored(browser) is None
     for _ in range(600):
         game.update()
@@ -508,7 +504,7 @@ def _assert_repeated_only_after_a_minute(game, shown, now) -> None:
     game.save_game()  # still refused, and a minute has passed
     game.update()
     shown.assert_called_once_with(
-        "storage.unavailable", _STORAGE_NOTICE_TEXT["storage.unavailable"]
+        "storage.unavailable", STORAGE_NOTICE_TEXT["storage.unavailable"]
     )
     shown.reset_mock()
     now["t"] += STORAGE_NOTICE_REPEAT_MS - 1
@@ -550,10 +546,10 @@ def test_a_kept_unreadable_save_and_a_refused_write_show_one_after_the_other(
 ):
     now = {"t": 10_000}
     monkeypatch.setattr(pygame.time, "get_ticks", lambda: now["t"])
-    path = boot().web_save.path.as_posix()
+    path = boot().saves.board_store.path.as_posix()
     browser.localStorage.setItem(f"pygamine:{path}", "{broken")
     game = boot()
-    game.web_storage_ok = False
+    game.saves.storage_ok = False
     game._show_storage_notice()
 
     game_notice(game, "storage.unavailable")  # the worse news first
@@ -578,16 +574,16 @@ def test_a_kept_unreadable_save_and_a_refused_write_show_one_after_the_other(
 def test_the_english_fallbacks_of_the_storage_notices_equal_the_language_file():
     english = yaml.safe_load(Path("config/lang/en.yaml").read_text(encoding="utf-8"))
 
-    assert set(_STORAGE_NOTICE_TEXT) == {
+    assert set(STORAGE_NOTICE_TEXT) == {
         f"storage.{name}" for name in english["storage"]
     }
-    for key, text in _STORAGE_NOTICE_TEXT.items():
+    for key, text in STORAGE_NOTICE_TEXT.items():
         assert text == english["storage"][key.split(".")[1]]
 
 
 def test_the_storage_notice_comes_after_the_engines_private_window_notice(browser):
     game = boot()
-    game.web_storage_ok = False
+    game.saves.storage_ok = False
     game._show_storage_notice()
     game.notice.show("notice.private_window", "engine")  # the first frame's notice
     game_notice(game, "storage.unavailable")  # the newest message wins
@@ -604,8 +600,8 @@ def test_idle_income_is_saved_by_the_periodic_check(browser, monkeypatch):
     now["t"] += AUTOSAVE_INTERVAL_MS
     game.update()
     assert json.loads(stored(browser))["money"] == game.player.money
-    writes = Mock(wraps=game.web_save.save)
-    monkeypatch.setattr(game.web_save, "save", writes)
+    writes = Mock(wraps=game.saves.board_store.save)
+    monkeypatch.setattr(game.saves.board_store, "save", writes)
     now["t"] += AUTOSAVE_INTERVAL_MS
     game.update()
     writes.assert_not_called()  # unchanged since the last save
@@ -644,15 +640,15 @@ def test_blocked_storage_shows_the_notice_even_though_saving_seems_to_work(
     game = boot()
     game_notice(game, "storage.unavailable")
     game.save_game()  # SaveStore keeps it in memory: the read-back matches
-    assert game.web_save.load()["money"] == game.player.money
+    assert game.saves.board_store.load()["money"] == game.player.money
 
 
 def test_a_new_game_does_not_read_the_stored_settings_again(browser, monkeypatch):
     game = boot()
     game.audio.set_music_volume(0.3)
-    game.save_audio_settings()
-    reads = Mock(wraps=game.web_settings.load)
-    monkeypatch.setattr(game.web_settings, "load", reads)
+    game.saves.save_audio_settings(1.0, 0.3, 1.0)
+    reads = Mock(wraps=game.saves.settings_store.load)
+    monkeypatch.setattr(game.saves.settings_store, "load", reads)
     game.new_game()
     reads.assert_not_called()
     assert game.audio.music_volume() == pytest.approx(0.3)
@@ -660,8 +656,8 @@ def test_a_new_game_does_not_read_the_stored_settings_again(browser, monkeypatch
 
 def test_a_hidden_continue_is_out_of_the_play_menus_navigation(browser):
     game = boot()
-    game.web_save.save({"age": 0})
-    path = game.web_save.path.as_posix()
+    game.saves.board_store.save({"age": 0})
+    path = game.saves.board_store.path.as_posix()
     browser.localStorage.setItem(f"pygamine:{path}", "{broken")
     game = boot()
     controller = game.menu_controllers["play"]

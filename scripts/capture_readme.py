@@ -74,8 +74,7 @@ class Studio:
         # The dummy display is 1024x768 and would make a 4:3 canvas: ask for the authored size.
         game.set_resolution(RESOLUTION)
         game.set_windowed()
-        game.init_database()
-        game._apply_settings(game.load_settings())
+        game._apply_settings(game.saves.load_settings())
         game.load_data()
         game.tile_selector.tilemap = game.tilemap
         game.add_objects()

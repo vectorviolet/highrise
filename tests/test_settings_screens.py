@@ -133,7 +133,7 @@ def test_a_ui_scale_step_rebuilds_the_open_page_with_its_labels():
     assert panel["window_size_entry_text"].text == "1920x1080"
     assert panel["window_mode_entry_text"].text == mode
     assert panel["version_label_entry_text"].text == "ON"
-    assert game.load_settings().ui_scale == 110
+    assert game.saves.load_settings().ui_scale == 110
 
 
 def test_the_game_settings_steppers_toggle_and_save_skip_intro():
@@ -143,4 +143,4 @@ def test_the_game_settings_steppers_toggle_and_save_skip_intro():
 
     assert game.skip_intro is True
     assert text(game, "game_settings", "skip_intro_entry_text") == "ON"
-    assert game.load_settings().skip_intro is True
+    assert game.saves.load_settings().skip_intro is True

@@ -156,24 +156,24 @@ def test_the_row_switches_the_label_saves_it_and_resets():
 
     assert not game.version_label.enabled
     assert entry.text == tr("common.disabled")
-    assert not game.load_settings().version_label  # saved the moment it changed
+    assert not game.saves.load_settings().version_label  # saved the moment it changed
     assert not game.version_label.enabled
     assert not started_game().version_label.enabled  # and survives a restart
 
     click(game, "ui_scale_reset_button")
 
     assert game.version_label.enabled
-    assert game.load_settings().version_label
+    assert game.saves.load_settings().version_label
     assert entry.text == tr("common.enabled")
 
 
 def test_an_old_settings_table_without_the_column_keeps_the_label_on():
     game = started_game()
-    game.database.execute_safely("ALTER TABLE settings DROP COLUMN version_label")
+    game.saves.database.execute_safely("ALTER TABLE settings DROP COLUMN version_label")
 
-    game.init_database()
+    game.saves.load_settings()
 
-    assert game.load_settings().version_label
+    assert game.saves.load_settings().version_label
 
 
 def test_the_row_is_saved_in_the_browser_too(monkeypatch):
@@ -185,12 +185,12 @@ def test_the_row_is_saved_in_the_browser_too(monkeypatch):
     monkeypatch.setattr(sys, "platform", "emscripten")
     game = Game()
     game._prepare_run()
-    assert game.load_settings().version_label
+    assert game.saves.load_settings().version_label
 
     game.settings_screens.set_version_label(False)
 
-    assert not game.load_settings().version_label
-    assert not game.web_settings.load()["version_label"]
+    assert not game.saves.load_settings().version_label
+    assert not game.saves.settings_store.load()["version_label"]
 
 
 @pytest.mark.parametrize("language", ["en", "tr"])

@@ -1,7 +1,7 @@
 """GameEventsMixin and the SettingsScreens handlers -- FakeGame subclasses the
 mixin directly (same approach as chokepoint's test_game_events.py) so intra-mixin
 calls (_activate, used by nearly every handler) resolve normally. Methods the
-handlers expect from Game/GamePersistenceMixin/Application are stubbed and logged
+handlers expect from Game/Application are stubbed and logged
 to `self.calls` so a test can assert what got invoked without constructing a real
 Game() (which needs the full YAML panel/asset stack for no benefit)."""
 
@@ -225,6 +225,11 @@ class FakeGame(GameEventsMixin):
         self.panel_manager = make_panels()
         self.mouse = SimpleNamespace(position=(0, 0))
         self.audio = FakeAudio()
+        self.saves = SimpleNamespace(
+            save_audio_settings=lambda *volumes: self.calls.append(
+                "save_audio_settings"
+            )
+        )
         self.click_sound_path = "assets/sfx/click.ogg"
         self.action_sounds = SimpleNamespace(sell="assets/sfx/sell.ogg")
         self.sell_effect = SimpleNamespace(
@@ -269,9 +274,6 @@ class FakeGame(GameEventsMixin):
 
     def cycle_resolution(self, step):
         self.calls.append(("cycle_resolution", step))
-
-    def save_audio_settings(self):
-        self.calls.append("save_audio_settings")
 
     def expand(self):
         self.calls.append("expand")

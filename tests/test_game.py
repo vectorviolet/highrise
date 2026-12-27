@@ -1,7 +1,6 @@
 """Game itself (app/game.py) -- constructing a real Game() needs the full
 YAML panel/asset/tilemap stack for no benefit here (same reasoning
-test_game_events.py/test_game_persistence.py already established for their
-mixins). These build a bare Game instance via object.__new__(Game), which
+test_game_events.py already established for its mixin). These build a bare Game instance via object.__new__(Game), which
 skips __init__ entirely, then attach only what the method under test
 touches -- real Player/Buildings/Tilemap where the game logic itself is
 under test, small fakes for pure UI/plumbing (panel_manager, audio, ...).
@@ -18,7 +17,8 @@ import yaml
 from app.action_sounds import ActionSounds
 from app.game import CURSOR_HOTSPOT, CURSOR_STATE, Game
 from app.settings_screens import SettingsScreens, format_volume
-from app.game_persistence import GameSettings
+from app.saves import BuildingRecord, GameSettings, Volumes
+from app.sqlite_saves import SqliteSaves
 from domain.player import Player
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings import sprites
@@ -27,7 +27,7 @@ from gameplay.day_night import START_TIME, STEP, DayNight
 from gameplay.tasks import AgeTasks, TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
-from pygamine import PanelManager, TextObject, Transform, VersionLabel
+from pygamine import Database, PanelManager, TextObject, Transform, VersionLabel
 from pygamine.util.localization import localization
 from ui.dust_effect import DustBursts, DustConfig
 from ui.floating_text import FloatingTextConfig, FloatingTexts
@@ -192,6 +192,8 @@ def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     game.max_size = max_size
     game.max_building_level = MAX_BUILDING_LEVEL
     game.starting_money = starting_money
+    # Nothing touches the disk until it loads or saves.
+    game.saves = SqliteSaves(Database("database"), starting_money, Volumes(0.5, 0.5))
     game.tile_selector = SimpleNamespace(is_active=False, tilemap=game.tilemap)
     _attach_fakes(game, assets)
     game.action_sounds = ActionSounds.from_config(settings["action_sounds"], assets)
@@ -526,10 +528,7 @@ def test_every_production_insertion_path_pays_the_player(assets, path, monkeypat
         monkeypatch.setattr("app.game.choice", lambda tiles: (1, 1))
         game.create_building()
     elif path == "load":
-        game.database = SimpleNamespace(
-            execute_safely=lambda *a: [(2, 1, 1, "right", 0, 0.0)]
-        )
-        game.load_buildings()
+        game._restore_building(BuildingRecord(2, 1, 1, "right", False, 0.0))
     elif path == "age":
         game.add_building(1, 1, 1)
         _finish_the_tasks(game)
@@ -824,11 +823,7 @@ def test_game_plays_the_merge_sound_through_the_collection_callback(assets):
 
 def test_loaded_buildings_have_payout_callbacks_without_an_update(assets):
     game = make_game(assets)
-    game.database = SimpleNamespace(
-        execute_safely=lambda *args: [(2, 1, 1, "right", 0, 0.0)]
-    )
-
-    game.load_buildings()
+    game._restore_building(BuildingRecord(2, 1, 1, "right", False, 0.0))
 
     assert len(game.buildings) == 1
     building = game.buildings[0]
@@ -1011,8 +1006,9 @@ def test_run_resets_the_session_ui_and_opens_the_menu(assets, monkeypatch):
     )
     game.load_data = Spy()
     game.add_objects = Spy()
-    game.init_database = Spy()
-    game.load_settings = lambda: GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
+    game.saves = SimpleNamespace(
+        load_settings=lambda: GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
+    )
     game.background_music_sound_path = None
     game.display.resolution = (1280, 720)
     game.display.window_mode = "windowed"
@@ -1060,8 +1056,7 @@ def _run_with_saved_settings(assets, monkeypatch, settings):
     )
     game.load_data = Spy()
     game.add_objects = Spy()
-    game.init_database = Spy()
-    game.load_settings = lambda: settings
+    game.saves = SimpleNamespace(load_settings=lambda: settings)
     game.background_music_sound_path = None
     game.run()
     return game, splash
@@ -1095,8 +1090,9 @@ def test_run_watches_the_language_while_running_and_stops_after(assets, monkeypa
     )
     game.load_data = Spy()
     game.add_objects = Spy()
-    game.init_database = Spy()
-    game.load_settings = lambda: GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
+    game.saves = SimpleNamespace(
+        load_settings=lambda: GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
+    )
     game.background_music_sound_path = None
 
     game.run()
@@ -1136,8 +1132,9 @@ def test_run_unwatches_the_language_even_when_the_loop_crashes(assets, monkeypat
     )
     game.load_data = Spy()
     game.add_objects = Spy()
-    game.init_database = Spy()
-    game.load_settings = lambda: GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
+    game.saves = SimpleNamespace(
+        load_settings=lambda: GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
+    )
     game.background_music_sound_path = None
 
     with pytest.raises(RuntimeError):
@@ -1190,10 +1187,12 @@ def test_run_falls_back_to_english_for_an_unknown_saved_language(assets, monkeyp
 
 
 def record_saves(game) -> None:
-    """Replaces the persistence mixin's writes with a log in `game.saved`."""
+    """Replaces the store with a log of its writes in `game.saved`."""
     game.saved = []
-    game.save_language = lambda code: game.saved.append(("language", code))
-    game.save_skip_intro = lambda flag: game.saved.append(("skip_intro", flag))
+    game.saves = SimpleNamespace(
+        save_language=lambda code: game.saved.append(("language", code)),
+        save_skip_intro=lambda flag: game.saved.append(("skip_intro", flag)),
+    )
 
 
 def test_change_language_saves_it_and_re_texts_the_labels_at_once(assets):

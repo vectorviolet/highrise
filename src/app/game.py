@@ -9,10 +9,22 @@ import pygame
 import yaml
 
 from app.action_sounds import ActionSounds
+from app.autosave import Autosave
+from app.browser_saves import BrowserSaves
 from app.game_events import GameEventsMixin
-from app.game_persistence import GameSettings
+from app.saves import (
+    BuildingRecord,
+    GameSettings,
+    SaveData,
+    Saves,
+    Volumes,
+    valid_door_side,
+    valid_fraction,
+    valid_level,
+)
 from app.settings_screens import SettingsScreens
-from app.web_persistence import WebPersistenceMixin
+from app.sqlite_saves import SqliteSaves
+from app.storage_notices import StorageNotices
 from domain.player import Player
 from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
@@ -140,7 +152,7 @@ def has_sound(assets: AssetManager, key: str) -> bool:
     return True
 
 
-class Game(GameEventsMixin, WebPersistenceMixin, Application):
+class Game(GameEventsMixin, Application):
     # What _highlight_boosted_tiles last lit up (the booster and where it stood, and the board).
     _highlight_key: tuple | None = None
     _highlight_tilemap: Tilemap | None = None
@@ -211,7 +223,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.info_panel = InfoPanel(self.panel_manager)
         self.tile_selector = TileSelector(self.tilemap, self.mouse, self.buildings)
         self.cloud_animation = OneShotCloudAnimation(self.size)
-        self._init_desktop()
+        self._init_saves()
         self.settings_screens = SettingsScreens(self, self._clicked, self._activate)
 
         self.handlers = self._handler_table()
@@ -292,10 +304,25 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
             "thanks": self.handle_thanks_events,
         }
 
-    def _init_desktop(self) -> None:
-        if not web.is_web():
+    def _init_saves(self) -> None:
+        """Where the game is saved (chosen once), the browser's saving helpers and, on
+        desktop, the splash."""
+        self._autosave = Autosave()
+        self._storage_notices = StorageNotices(self.notice, self.notice_slot)
+        volumes = Volumes(self.default_music_volume, self.default_sfx_volume)
+        self.saves: Saves
+        if web.is_web():
+            self.saves = BrowserSaves(
+                self.starting_money,
+                volumes,
+                self.buildings.max_age_number,
+                self.max_size,
+            )
+        else:
             # SQLite and the threaded splash are never loaded by the browser.
-            self.database = self._make_database()
+            self.saves = SqliteSaves(
+                self._make_database(), self.starting_money, volumes
+            )
             self.splash = SplashScreen(
                 standard_splash_media(self.audio), skip_completely=True
             )
@@ -352,8 +379,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         # delegating the splash part instead of duplicating it.
         # The settings come first: the language applies before any panel is
         # built, and "skip intro" decides whether the splash runs at all.
-        self.init_database()
-        self._apply_settings(self.load_settings())
+        self._apply_settings(self.saves.load_settings())
         if self.skip_intro or web.is_web():
             self.splash = None
         self.show_splash()
@@ -695,8 +721,8 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self._update_world()
         if web.is_web():
             self._update_web_motion()
-            self.autosave_if_due()
-            self.show_storage_notice_if_due()
+            self._autosave_if_due()
+            self._storage_notices.show_if_due()
         self.floating_texts.update(pygame.time.get_ticks())
         self.sell_effect.update(pygame.time.get_ticks())
         self._close_stale_info_panel()
@@ -1089,9 +1115,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         self.settings_screens.refresh_labels()
 
     def has_save_data(self) -> bool:
-        if web.is_web():
-            return self.web_save.exists()
-        return len(self.buildings) > 0 or self.buildings.age_number > 0
+        return self.saves.has_save_data(self.buildings.age_number, len(self.buildings))
 
     def play(self) -> None:
         if self.has_save_data():
@@ -1128,7 +1152,7 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
         """Hides Continue while the stored save can't be read, and moves the play menu's
         focus to its first shown button."""
         for name in ("continue_button", "continue_button_text"):
-            self.panel_manager["play"][name].active = not self.web_save_invalid
+            self.panel_manager["play"][name].active = not self.saves.save_is_invalid
         if controller := self.menu_controllers.get("play"):
             for button in controller.buttons:
                 button.focused = False
@@ -1152,6 +1176,111 @@ class Game(GameEventsMixin, WebPersistenceMixin, Application):
                 "plus_icon",
             ):
                 panel[f"{prefix}_{suffix}"].active = False
+
+    # ── saving and loading ──
+
+    def load_data(self) -> None:
+        """Puts the saved game (or a new one's values) on the board."""
+        self._apply_save(self.saves.load())
+        self._autosave.last_saved = self._capture_save()
+        self._show_storage_notice()
+
+    def _apply_save(self, data: SaveData) -> None:
+        self.player.money = data.money
+        self.audio.set_music_volume(data.volumes.music)
+        self.audio.set_sfx_volume(data.volumes.sfx)
+        self.tilemap = Tilemap(data.size, self.max_size)
+        self.tile_selector.tilemap = self.tilemap
+        self.buildings.age_number = data.age_number
+        self.buildings.clear()
+        for record in data.buildings:
+            self._restore_building(record)
+        self.tasks.restore(set(data.tasks_done), data.boost_unlocked)
+
+    def _restore_building(self, record: BuildingRecord) -> None:
+        """Puts one saved building on the board, its values held to what a building can
+        have."""
+        level, row, column, door_side, booster, fraction = record
+        maximum = (
+            self.buildings.boosters.max_level if booster else self.max_building_level
+        )
+        self.add_building(
+            valid_level(level, row, column, maximum),
+            row,
+            column,
+            valid_door_side(door_side, row, column),
+            booster=booster,
+            income_fraction=valid_fraction(fraction, row, column),
+        )
+
+    def _capture_save(self) -> SaveData:
+        """What a save holds, from the live game."""
+        tilemap = self._tilemap
+        return SaveData(
+            self.buildings.age_number,
+            tilemap.row_count,
+            self.player.money,
+            tuple(
+                BuildingRecord(
+                    b.level,
+                    b.tile.row_number,
+                    b.tile.column_number,
+                    b.door_side,
+                    b.is_booster,
+                    b.income_fraction,
+                )
+                for b in self.buildings
+            ),
+            frozenset(self.tasks.done),
+            self.tasks.boost_unlocked,
+            Volumes(self.audio.music_volume(), self.audio.sfx_volume()),
+        )
+
+    def save_game(self) -> None:
+        if self.saves.save_is_invalid:
+            return  # Only an explicit New Game may replace an unreadable stored save.
+        # A merge in progress saves as its finished result, not as two
+        # buildings stacked on one tile.
+        self.buildings.finish_pending_merges()
+        board = self._capture_save()
+        stored = self.saves.save(board)
+        self._autosave.saved(board)
+        self._show_storage_notice(unsaved=not stored)
+
+    def delete_data(self) -> None:
+        """Deletes the saved board (the settings are kept)."""
+        was_invalid = self.saves.save_is_invalid
+        self.saves.reset()
+        self._autosave.cancel()
+        if was_invalid:
+            self._apply_web_rows()  # Continue is back
+        self._show_storage_notice()
+
+    def request_autosave(self) -> None:
+        """The browser saves the board shortly (see app/autosave.py)."""
+        if web.is_web():
+            self._autosave.request(pygame.time.get_ticks())
+
+    def _autosave_if_due(self) -> None:
+        busy = self.buildings.is_busy()
+        if self._autosave.is_due(pygame.time.get_ticks(), busy, self._has_changes):
+            self.save_game()
+
+    def _has_changes(self) -> bool:
+        """Whether the open board differs from what was last saved."""
+        return (
+            self.panel_manager.current_panel == "game"
+            and not self.saves.save_is_invalid
+            and not self.buildings.is_busy()
+            and self._capture_save() != self._autosave.last_saved
+        )
+
+    def _show_storage_notice(self, unsaved: bool = False) -> None:
+        """After a load, a New Game or a save attempt (`unsaved`: it didn't stick)."""
+        self._storage_notices.refresh(
+            unavailable=unsaved or not self.saves.storage_ok,
+            invalid_save=self.saves.save_is_invalid,
+        )
 
     # ── saved settings and language ──
 

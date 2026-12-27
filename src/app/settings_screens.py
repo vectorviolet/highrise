@@ -3,8 +3,8 @@ values they change and the labels the game writes on them from code.
 
 `Game` owns one `SettingsScreens` (`game.settings_screens`) and keeps what the
 rest of the game also uses: the values themselves (`ui_scale`, `skip_intro`,
-the volumes on `audio`, the window mode and size, the version label), saving
-them, building the panels and laying out their rows. This class owns only the
+the volumes on `audio`, the window mode and size, the version label), the
+store they are saved in (`game.saves`), building the panels and laying out their rows. This class owns only the
 pages' own state, the volumes Cancel goes back to.
 """
 
@@ -14,7 +14,7 @@ from typing import Protocol
 
 import pygame
 
-from app.game_persistence import DEFAULT_MASTER_VOLUME
+from app.saves import DEFAULT_MASTER_VOLUME, Saves
 from pygamine import GameAudio, PanelManager, VersionLabel, clamp01, web
 from pygamine.app import logs
 from pygamine.util.localization import localization, tr
@@ -61,6 +61,7 @@ class SettingsHost(Protocol):
 
     panel_manager: PanelManager
     audio: GameAudio
+    saves: Saves
     ui_scale: int
     skip_intro: bool
     default_music_volume: float
@@ -81,11 +82,6 @@ class SettingsHost(Protocol):
     def cycle_resolution(self, step: int) -> object: ...
     def open_panel(self, tab: str) -> None: ...
     def rebuild_panels(self) -> None: ...
-    def save_language(self, language: str) -> None: ...
-    def save_skip_intro(self, skip_intro: bool) -> None: ...
-    def save_ui_scale(self, ui_scale: int) -> None: ...
-    def save_version_label(self, version_label: bool) -> None: ...
-    def save_audio_settings(self) -> None: ...
 
 
 class SettingsScreens:
@@ -161,12 +157,11 @@ class SettingsScreens:
             self.revert_audio_settings()
             self.game.open_panel("settings")
         elif self._activate(panel["save_button"], event):
-            self.game.save_audio_settings()
+            audio = self.game.audio
+            volumes = audio.master_volume(), audio.music_volume(), audio.sfx_volume()
+            self.game.saves.save_audio_settings(*volumes)
             logger.info(
-                "Setting saved: volume master %.1f, music %.1f, effects %.1f",
-                self.game.audio.master_volume(),
-                self.game.audio.music_volume(),
-                self.game.audio.sfx_volume(),
+                "Setting saved: volume master %.1f, music %.1f, effects %.1f", *volumes
             )
             self.game.open_panel("settings")
 
@@ -207,7 +202,7 @@ class SettingsScreens:
             )
         if ui_scale == self.game.ui_scale:
             return
-        self.game.save_ui_scale(ui_scale)
+        self.game.saves.save_ui_scale(ui_scale)
         logger.info("Setting saved: UI scale %s%%", ui_scale)
         self.game.ui_scale = ui_scale
         self.game.version_label.ui_scale = ui_scale / 100
@@ -218,7 +213,7 @@ class SettingsScreens:
 
     def set_version_label(self, enabled: bool) -> None:
         """Saves and applies the version label's switch at once."""
-        self.game.save_version_label(enabled)
+        self.game.saves.save_version_label(enabled)
         logger.info("Setting saved: version label %s", enabled)
         self.game.version_label.enabled = enabled
         self._set_version_label_text()
@@ -252,7 +247,7 @@ class SettingsScreens:
         """Saves and applies a language at once, with no restart."""
         if code not in localization.languages():
             raise KeyError(f"Unknown language '{code}'")
-        self.game.save_language(code)
+        self.game.saves.save_language(code)
         logger.info("Setting saved: language %s", code)
         localization.set_language(code)
 
@@ -262,7 +257,7 @@ class SettingsScreens:
         self.change_language(codes[(index + delta) % len(codes)])
 
     def set_skip_intro(self, skip_intro: bool) -> None:
-        self.game.save_skip_intro(skip_intro)
+        self.game.saves.save_skip_intro(skip_intro)
         logger.info("Setting saved: skip intro %s", skip_intro)
         self.game.skip_intro = skip_intro
         self._set_skip_intro_label()
