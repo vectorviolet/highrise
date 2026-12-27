@@ -1,9 +1,9 @@
 # 0006. Two save stores and one save model
-<!-- index | refs: #3 -->
+<!-- index | refs: #3, PR #141 -->
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
-- **Issues / PRs:** [#3](https://github.com/vectorviolet/highrise/issues/3)
+- **Issues / PRs:** [#3](https://github.com/vectorviolet/highrise/issues/3), [PR #141](https://github.com/vectorviolet/highrise/pull/141)
 
 ## Context
 
