@@ -143,3 +143,51 @@ def test_the_world_layer_draws_the_bursts_at_the_current_time(effect, monkeypatc
     DustLayer(effect).draw(surface)
 
     assert pygame.mask.from_surface(surface).count() > 0
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"lifetime_ms": 0}, "sell_effect.lifetime_ms must be greater than 0"),
+        ({"max_bursts": 0}, "sell_effect.max_bursts must be at least 1"),
+        (
+            {"debris_count": -1},
+            "sell_effect.debris_count must be a whole number, 0 or more",
+        ),
+        ({"rise": -1}, "sell_effect.rise must be 0 or more"),
+        (
+            {"debris_size": [6, 3]},
+            "sell_effect.debris_size must be [min, max] with min >= 1",
+        ),
+        ({"debris_colors": []}, "sell_effect.debris_colors needs at least one color"),
+        (
+            {"dust_color": [1, 2]},
+            "sell_effect colors must be [r, g, b] in 0-255, got [1, 2]",
+        ),
+        # The checks run in this order: with several mistakes, the first one is reported.
+        (
+            {"lifetime_ms": 0, "max_bursts": 0},
+            "sell_effect.lifetime_ms must be greater than 0",
+        ),
+        (
+            {"max_bursts": 0, "dust_count": -1},
+            "sell_effect.max_bursts must be at least 1",
+        ),
+        (
+            {"debris_count": -1, "dust_growth": -1},
+            "sell_effect.debris_count must be a whole number, 0 or more",
+        ),
+        (
+            {"gravity": -1, "dust_radius": [0, 5]},
+            "sell_effect.gravity must be 0 or more",
+        ),
+        (
+            {"dust_radius": [0, 5], "debris_colors": []},
+            "sell_effect.dust_radius must be [min, max] with min >= 1",
+        ),
+    ],
+)
+def test_a_bad_config_is_rejected_with_its_message(change, message):
+    with pytest.raises(ValueError) as error:
+        DustConfig.from_dict(_values() | change)
+    assert str(error.value) == message

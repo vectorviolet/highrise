@@ -1868,3 +1868,92 @@ def test_a_booster_behind_a_tall_building_does_not_light_when_the_front_sprite_i
     game.mouse.position = min(only_booster)
     game._highlight_boosted_tiles()
     assert _lit(game) != set()
+
+
+# ── toolbar hover texts ──────────────────────────────────────────────────────
+
+
+def _hover_texts(game) -> dict[str, str]:
+    """update_button_texts()'s five hover texts, from real FakeText widgets."""
+    panel = game.panel_manager["game"]
+    names = ("expand", "build", "boost", "next_age")
+    for name in names:
+        panel[f"{name}_button_text"] = FakeText()
+    Game.update_button_texts(game)
+    assert all(panel[f"{n}_button_text"].state == "hover" for n in names)
+    return {n: panel[f"{n}_button_text"].text for n in names}
+
+
+def test_hover_texts_are_the_prices_on_an_open_board(assets):
+    game = make_game(assets, size=3)
+    _finish_the_tasks(game)
+
+    assert _hover_texts(game) == {
+        "expand": format_money(game.tilemap.get_expand_cost()),
+        "build": format_money(game.buildings.get_build_cost()),
+        "boost": format_money(game.buildings.get_booster_cost()),
+        "next_age": format_money(game.tasks.next_age_cost()),
+    }
+
+
+def test_a_full_board_and_a_locked_boost_show_locked_over_tiles_full(assets):
+    game = make_game(assets, size=1)
+    game.add_building(1, 1, 1)
+
+    unlocked = _hover_texts(game)
+    game.tasks.reset()
+    locked = _hover_texts(game)
+
+    assert (unlocked["build"], unlocked["boost"]) == ("TILES FULL", "TILES FULL")
+    assert (locked["build"], locked["boost"]) == ("TILES FULL", "LOCKED")
+
+
+def test_hover_texts_at_the_largest_board_and_the_last_age(assets):
+    game = make_game(assets, size=3, max_size=3)
+    game.buildings.age_number = game.buildings.max_age_number
+    game.tasks.reset()  # the last age wins over LOCKED
+
+    texts = _hover_texts(game)
+
+    assert (texts["expand"], texts["next_age"]) == ("MAX SIZE", "MAX AGE")
+
+
+# ── which booster's tiles light up ───────────────────────────────────────────
+
+
+def test_the_booster_under_the_mouse_wins_over_the_one_just_placed(assets, monkeypatch):
+    game, booster = _hover_game(assets)
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: 0)
+    placed = game.add_building(1, 3, 3, "left", booster=True)
+    game._placed_booster, game._placed_until = placed, 1000
+
+    game.mouse.position = booster.rect.center  # on its sprite
+    assert game._highlighted_booster() is booster
+    game.mouse.position = (-1, -1)
+    assert game._highlighted_booster() is placed
+
+
+def test_a_booster_tile_lights_it_where_no_sprite_is_under_the_mouse(assets):
+    game, booster = _hover_game(assets)
+    tile = booster.tile
+    position = next(
+        (x, y)
+        for x in range(tile.rect.left, tile.rect.right)
+        for y in range(tile.rect.top, tile.rect.bottom)
+        if tile.is_mouse_over((x, y))
+        and not any(b.is_over((x, y)) for b in game.buildings)
+    )
+    game.mouse.position = position
+
+    assert game._highlighted_booster() is booster
+
+
+def test_a_front_building_sprite_hides_the_booster_just_placed(assets, monkeypatch):
+    game, booster = _hover_game(assets)
+    monkeypatch.setattr(pygame.time, "get_ticks", lambda: 0)
+    game._placed_booster, game._placed_until = booster, 1000
+    building = next(b for b in game.buildings if not b.is_booster)
+    game.mouse.position = building.rect.center
+    assert building.is_over(game.mouse.position)
+
+    assert game._highlighted_booster() is None
