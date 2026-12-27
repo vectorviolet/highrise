@@ -172,10 +172,18 @@ def test_exit_and_escape_stay_in_browser(browser):
 def test_hidden_desktop_rows_cannot_be_clicked_and_stay_hidden_after_rebuild(browser):
     game = boot()
     for scale in (80, 100, 125):
-        game.set_ui_scale(scale)
+        game.settings_screens.set_ui_scale(scale)
         for panel_name, prefix, handler in (
-            ("display_settings", "window_size", game.handle_display_settings_events),
-            ("game_settings", "skip_intro", game.handle_game_settings_events),
+            (
+                "display_settings",
+                "window_size",
+                game.settings_screens.handle_display_settings_events,
+            ),
+            (
+                "game_settings",
+                "skip_intro",
+                game.settings_screens.handle_game_settings_events,
+            ),
         ):
             panel = game.panel_manager[panel_name]
             game.mouse.position = panel[prefix + "_plus_button"].rect.center

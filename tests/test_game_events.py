@@ -1,9 +1,9 @@
-"""GameEventsMixin -- FakeGame subclasses the mixin directly (same approach
-as chokepoint's test_game_events.py) so intra-mixin calls (_activate, used
-by nearly every handler) resolve normally. Methods GameEventsMixin expects
-from Game/GamePersistenceMixin/Application are stubbed and logged to
-`self.calls` so a test can assert what got invoked without constructing a
-real Game() (which needs the full YAML panel/asset stack for no benefit)."""
+"""GameEventsMixin and the SettingsScreens handlers -- FakeGame subclasses the
+mixin directly (same approach as chokepoint's test_game_events.py) so intra-mixin
+calls (_activate, used by nearly every handler) resolve normally. Methods the
+handlers expect from Game/GamePersistenceMixin/Application are stubbed and logged
+to `self.calls` so a test can assert what got invoked without constructing a real
+Game() (which needs the full YAML panel/asset stack for no benefit)."""
 
 from types import SimpleNamespace
 
@@ -11,6 +11,7 @@ import pygame
 import pytest
 
 from app.game_events import GameEventsMixin
+from app.settings_screens import SettingsScreens
 from ui.ui_scale import DEFAULT_UI_SCALE
 
 
@@ -185,6 +186,40 @@ class FakeBuildings:
         self._game.calls.append(("remove", building))
 
 
+class RecordingSettingsScreens(SettingsScreens):
+    """The real handlers, with the setters and labels they call only logged."""
+
+    def set_version_label(self, value):
+        self.game.calls.append(("set_version_label", value))
+
+    def cycle_language(self, delta):
+        self.game.calls.append(("cycle_language", delta))
+
+    def set_skip_intro(self, value):
+        self.game.calls.append(("set_skip_intro", value))
+
+    def step_ui_scale(self, delta):
+        self.game.calls.append(("step_ui_scale", delta))
+
+    def set_ui_scale(self, ui_scale):
+        self.game.calls.append(("set_ui_scale", ui_scale))
+
+    def set_window_mode_label(self):
+        self.game.calls.append("set_window_mode_label")
+
+    def set_window_size_label(self):
+        self.game.calls.append("set_window_size_label")
+
+    def set_master_label(self, v):
+        self.game.calls.append(("set_master_label", v))
+
+    def set_music_label(self, v):
+        self.game.calls.append(("set_music_label", v))
+
+    def set_sfx_label(self, v):
+        self.game.calls.append(("set_sfx_label", v))
+
+
 class FakeGame(GameEventsMixin):
     def __init__(self):
         self.panel_manager = make_panels()
@@ -209,21 +244,16 @@ class FakeGame(GameEventsMixin):
         self.autosaves = 0
         self.skip_intro = False
         self.version_label = SimpleNamespace(enabled=True)
-
-    def set_version_label(self, value):
-        self.calls.append(("set_version_label", value))
+        self.default_music_volume = self.default_sfx_volume = 0.5
+        self.settings_screens = RecordingSettingsScreens(
+            self, self._clicked, self._activate
+        )
 
     def show_gain(self, building, amount):
         self.calls.append(("show_gain", building, amount))
 
     def request_autosave(self):
         self.autosaves += 1
-
-    def cycle_language(self, delta):
-        self.calls.append(("cycle_language", delta))
-
-    def set_skip_intro(self, value):
-        self.calls.append(("set_skip_intro", value))
 
     def play(self):
         self.calls.append("play")
@@ -237,29 +267,8 @@ class FakeGame(GameEventsMixin):
     def cycle_window_mode(self, step):
         self.calls.append(("cycle_window_mode", step))
 
-    def step_ui_scale(self, delta):
-        self.calls.append(("step_ui_scale", delta))
-
-    def set_ui_scale(self, ui_scale):
-        self.calls.append(("set_ui_scale", ui_scale))
-
     def cycle_resolution(self, step):
         self.calls.append(("cycle_resolution", step))
-
-    def set_window_mode_label(self):
-        self.calls.append("set_window_mode_label")
-
-    def set_window_size_label(self):
-        self.calls.append("set_window_size_label")
-
-    def set_master_label(self, v):
-        self.calls.append(("set_master_label", v))
-
-    def set_music_label(self, v):
-        self.calls.append(("set_music_label", v))
-
-    def set_sfx_label(self, v):
-        self.calls.append(("set_sfx_label", v))
 
     def save_audio_settings(self):
         self.calls.append("save_audio_settings")
@@ -350,19 +359,25 @@ def test_settings_navigation():
     ):
         game = FakeGame()
         game.panel_manager["settings"][button_name].clicked = True
-        game.handle_settings_events(click_up())
+        game.settings_screens.handle_settings_events(click_up())
         assert ("open_panel", dest) in game.calls
 
 
 def test_settings_audio_settings_button_snapshots_the_current_volumes():
     game = FakeGame()
     game.audio._master, game.audio._music, game.audio._sfx = 0.8, 0.7, 0.3
-    game.old_master_volume = game.old_music_volume = game.old_sfx_volume = 0.0
+    game.settings_screens.old_master_volume = game.settings_screens.old_music_volume = (
+        game.settings_screens.old_sfx_volume
+    ) = 0.0
     game.panel_manager["settings"]["audio_settings_button"].clicked = True
 
-    game.handle_settings_events(click_up())
+    game.settings_screens.handle_settings_events(click_up())
 
-    assert (game.old_master_volume, game.old_music_volume, game.old_sfx_volume) == (
+    assert (
+        game.settings_screens.old_master_volume,
+        game.settings_screens.old_music_volume,
+        game.settings_screens.old_sfx_volume,
+    ) == (
         0.8,
         0.7,
         0.3,
@@ -376,27 +391,27 @@ def test_settings_audio_settings_button_snapshots_the_current_volumes():
 def test_display_settings_window_mode_buttons():
     game = FakeGame()
     game.panel_manager["display_settings"]["window_mode_minus_button"].clicked = True
-    game.handle_display_settings_events(click_up())
+    game.settings_screens.handle_display_settings_events(click_up())
     assert ("cycle_window_mode", -1) in game.calls
     assert "set_window_mode_label" in game.calls
     assert "set_window_size_label" in game.calls
 
     game2 = FakeGame()
     game2.panel_manager["display_settings"]["window_mode_plus_button"].clicked = True
-    game2.handle_display_settings_events(click_up())
+    game2.settings_screens.handle_display_settings_events(click_up())
     assert ("cycle_window_mode", 1) in game2.calls
 
 
 def test_display_settings_window_size_buttons():
     game = FakeGame()
     game.panel_manager["display_settings"]["window_size_minus_button"].clicked = True
-    game.handle_display_settings_events(click_up())
+    game.settings_screens.handle_display_settings_events(click_up())
     assert ("cycle_resolution", -1) in game.calls
     assert "set_window_size_label" in game.calls
 
     game2 = FakeGame()
     game2.panel_manager["display_settings"]["window_size_plus_button"].clicked = True
-    game2.handle_display_settings_events(click_up())
+    game2.settings_screens.handle_display_settings_events(click_up())
     assert ("cycle_resolution", 1) in game2.calls
 
 
@@ -404,7 +419,7 @@ def test_display_settings_back_button():
     game = FakeGame()
     game.panel_manager["display_settings"]["display_back_button"].clicked = True
 
-    game.handle_display_settings_events(click_up())
+    game.settings_screens.handle_display_settings_events(click_up())
 
     assert ("open_panel", "settings") in game.calls
 
@@ -416,14 +431,14 @@ def test_audio_settings_volume_buttons_adjust_by_a_tenth():
     game = FakeGame()
     game.audio._music = 0.5
     game.panel_manager["audio_settings"]["music_volume_plus_button"].clicked = True
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
     assert game.audio._music == pytest.approx(0.6)
     assert ("set_music_label", pytest.approx(0.6)) in game.calls
 
     game2 = FakeGame()
     game2.audio._sfx = 0.5
     game2.panel_manager["audio_settings"]["sfx_volume_minus_button"].clicked = True
-    game2.handle_audio_settings_events(click_up())
+    game2.settings_screens.handle_audio_settings_events(click_up())
     assert game2.audio._sfx == pytest.approx(0.4)
 
 
@@ -437,7 +452,7 @@ def test_audio_settings_master_buttons_adjust_the_master_by_a_tenth(button, delt
     game.audio._music = game.audio._sfx = 0.4
     game.panel_manager["audio_settings"][button].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert game.audio._master == pytest.approx(0.5 + delta)
     assert ("set_master_label", pytest.approx(0.5 + delta)) in game.calls
@@ -450,7 +465,7 @@ def test_audio_settings_master_buttons_work_without_music():
     game.audio._master = 0.5
     game.panel_manager["audio_settings"]["master_volume_minus_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert game.audio._master == pytest.approx(0.4)
 
@@ -458,10 +473,14 @@ def test_audio_settings_master_buttons_work_without_music():
 def test_audio_settings_cancel_restores_the_snapshotted_volumes():
     game = FakeGame()
     game.audio._master, game.audio._music, game.audio._sfx = 0.1, 0.9, 0.9
-    game.old_master_volume, game.old_music_volume, game.old_sfx_volume = 0.6, 0.2, 0.3
+    (
+        game.settings_screens.old_master_volume,
+        game.settings_screens.old_music_volume,
+        game.settings_screens.old_sfx_volume,
+    ) = 0.6, 0.2, 0.3
     game.panel_manager["audio_settings"]["cancel_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert (game.audio._master, game.audio._music, game.audio._sfx) == (0.6, 0.2, 0.3)
     assert ("open_panel", "settings") in game.calls
@@ -471,7 +490,7 @@ def test_audio_settings_save_persists_and_returns_to_settings():
     game = FakeGame()
     game.panel_manager["audio_settings"]["save_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert "save_audio_settings" in game.calls
     assert ("open_panel", "settings") in game.calls
@@ -484,7 +503,7 @@ def test_game_settings_back_button():
     game = FakeGame()
     game.panel_manager["game_settings"]["game_settings_back_button"].clicked = True
 
-    game.handle_game_settings_events(click_up())
+    game.settings_screens.handle_game_settings_events(click_up())
 
     assert ("open_panel", "settings") in game.calls
 
@@ -496,7 +515,7 @@ def test_language_steppers_cycle_the_language(button, delta):
     game = FakeGame()
     game.panel_manager["game_settings"][button].clicked = True
 
-    game.handle_game_settings_events(click_up())
+    game.settings_screens.handle_game_settings_events(click_up())
 
     assert game.calls == [("cycle_language", delta)]
 
@@ -510,7 +529,7 @@ def test_skip_intro_steppers_toggle_the_setting(button, before):
     game.skip_intro = before
     game.panel_manager["game_settings"][button].clicked = True
 
-    game.handle_game_settings_events(click_up())
+    game.settings_screens.handle_game_settings_events(click_up())
 
     assert game.calls == [("set_skip_intro", not before)]
 
@@ -864,7 +883,7 @@ def test_display_settings_exact_calls_per_button():
     for name, expected in cases.items():
         game = FakeGame()
         game.panel_manager["display_settings"][name].clicked = True
-        game.handle_display_settings_events(click_up())
+        game.settings_screens.handle_display_settings_events(click_up())
         assert game.calls == expected, name
         # The stepper buttons use raw is_clicked: no click sound of their own.
         assert game.audio.played == [], name
@@ -874,7 +893,7 @@ def test_display_settings_reset_button_restores_the_default_ui_scale():
     game = FakeGame()
     game.panel_manager["display_settings"]["ui_scale_reset_button"].clicked = True
 
-    game.handle_display_settings_events(click_up())
+    game.settings_screens.handle_display_settings_events(click_up())
 
     assert game.calls == [
         ("set_ui_scale", DEFAULT_UI_SCALE),
@@ -888,7 +907,7 @@ def test_display_settings_only_the_first_clicked_button_acts():
     for button in game.panel_manager["display_settings"].values():
         button.clicked = True
 
-    game.handle_display_settings_events(click_up())
+    game.settings_screens.handle_display_settings_events(click_up())
 
     assert game.calls == [
         ("cycle_window_mode", -1),
@@ -901,7 +920,7 @@ def test_display_settings_back_button_plays_the_click_sound():
     game = FakeGame()
     game.panel_manager["display_settings"]["display_back_button"].clicked = True
 
-    game.handle_display_settings_events(click_up())
+    game.settings_screens.handle_display_settings_events(click_up())
 
     assert game.audio.played == [game.click_sound_path]
 
@@ -911,7 +930,7 @@ def test_display_settings_focused_steppers_ignore_space():
     for name in ("window_mode_minus_button", "window_size_plus_button"):
         game.panel_manager["display_settings"][name].focused = True
 
-    game.handle_display_settings_events(key_up(pygame.K_SPACE))
+    game.settings_screens.handle_display_settings_events(key_up(pygame.K_SPACE))
 
     assert game.calls == []
 
@@ -926,7 +945,7 @@ def test_audio_settings_exact_calls_per_volume_button():
     for name, (channel, expected) in cases.items():
         game = FakeGame()
         game.panel_manager["audio_settings"][name].clicked = True
-        game.handle_audio_settings_events(click_up())
+        game.settings_screens.handle_audio_settings_events(click_up())
         assert game.calls == [(f"set_{channel}_label", pytest.approx(expected))]
         volume = game.audio._music if channel == "music" else game.audio._sfx
         other = game.audio._sfx if channel == "music" else game.audio._music
@@ -941,7 +960,7 @@ def test_audio_settings_volume_steps_are_unclamped_here():
     game.audio._sfx = 1.0
     game.panel_manager["audio_settings"]["sfx_volume_plus_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert game.audio._sfx == pytest.approx(1.1)
 
@@ -951,7 +970,7 @@ def test_audio_settings_only_the_first_clicked_button_acts():
     for button in game.panel_manager["audio_settings"].values():
         button.clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert game.calls == [("set_master_label", pytest.approx(1.1))]
     assert game.audio._music == game.audio._sfx == 0.5
@@ -965,7 +984,7 @@ def test_audio_settings_without_music_ignores_music_buttons():
     panel["music_volume_minus_button"].clicked = True
     panel["sfx_volume_minus_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert game.audio._music == 0.5
     assert game.calls == [("set_sfx_label", pytest.approx(0.4))]
@@ -973,10 +992,14 @@ def test_audio_settings_without_music_ignores_music_buttons():
 
 def test_audio_settings_cancel_exact_calls():
     game = FakeGame()
-    game.old_master_volume, game.old_music_volume, game.old_sfx_volume = 0.6, 0.2, 0.3
+    (
+        game.settings_screens.old_master_volume,
+        game.settings_screens.old_music_volume,
+        game.settings_screens.old_sfx_volume,
+    ) = 0.6, 0.2, 0.3
     game.panel_manager["audio_settings"]["cancel_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert game.calls == [
         ("set_master_label", 0.6),
@@ -993,7 +1016,7 @@ def test_audio_settings_cancel_wins_over_save():
     panel["cancel_button"].clicked = True
     panel["save_button"].clicked = True
 
-    game.handle_audio_settings_events(click_up())
+    game.settings_screens.handle_audio_settings_events(click_up())
 
     assert "save_audio_settings" not in game.calls
 
@@ -1001,12 +1024,18 @@ def test_audio_settings_cancel_wins_over_save():
 def test_settings_snapshot_happens_only_for_the_audio_button():
     game = FakeGame()
     game.audio._music, game.audio._sfx = 0.7, 0.3
-    game.old_music_volume, game.old_sfx_volume = 0.0, 0.0
+    game.settings_screens.old_music_volume, game.settings_screens.old_sfx_volume = (
+        0.0,
+        0.0,
+    )
     game.panel_manager["settings"]["display_settings_button"].clicked = True
 
-    game.handle_settings_events(click_up())
+    game.settings_screens.handle_settings_events(click_up())
 
-    assert (game.old_music_volume, game.old_sfx_volume) == (0.0, 0.0)
+    assert (
+        game.settings_screens.old_music_volume,
+        game.settings_screens.old_sfx_volume,
+    ) == (0.0, 0.0)
 
 
 # ── switching the info panel to another building ─────────────────────────────

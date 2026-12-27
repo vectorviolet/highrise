@@ -49,8 +49,8 @@ widget positions or sizes for UI: use `PanelLoader` and `panel_factory.py` to wi
 ### UI scale
 
 The DISPLAY page's UI scale (`UI_SCALES` in `src/ui/ui_scale.py`, percent; default `DEFAULT_UI_SCALE`)
-is applied by `Game.add_objects()` through `PanelLoader.scale`; `Game.set_ui_scale()` saves it and
-rebuilds the panels. Panels scale about the window center, so edge-hugging chrome (the HUD bar) uses
+is applied by `Game.add_objects()` through `PanelLoader.scale`; `SettingsScreens.set_ui_scale()`
+(`app/settings_screens.py`) saves it and rebuilds the panels. Panels scale about the window center, so edge-hugging chrome (the HUD bar) uses
 `anchor: bottom` and children of a fixed-size root. Python code that needs a widget size reads it
 from the built widget (`image.rect.size`), never from a hard-coded pixel count. Nine-slice borders and
 padding are not scaled by the loader.
@@ -61,7 +61,8 @@ Every player-visible string lives in `config/lang/<code>.yaml` (`en.yaml` is the
 fallback; `tr.yaml` is Turkish), loaded with pygamine's `localization`. Panels use `text_key:` (and
 `text_params:`) instead of `text:`; code uses `tr("section.key")`. Texts inside `states:` are not
 key-driven in the engine, so `Game._on_language_changed` re-sets the ones the game builds from code
-(toolbar hover texts, window-mode label, the Game settings labels, the percent values: write a percentage with `format_percent`, never by joining a "%" to a number; `common.percent` holds each language's order). Add a key to every language
+(the toolbar hover texts itself; the Settings pages' labels, percent values included, through
+`SettingsScreens.relocalize`: write a percentage with `format_percent` from `app/settings_screens.py`, never by joining a "%" to a number; `common.percent` holds each language's order). Add a key to every language
 file with the same `{placeholders}`: `tests/test_localization.py` fails otherwise, and fails when a
 font in `assets/fonts/` lacks a character of any language (Titillium Web has no arrow, so don't use
 one). Quote every value: a bare `yes` or `10` is not a string. Don't write `on:`/`off:` as keys: YAML
@@ -165,7 +166,7 @@ SQLite database `database.db`: in `databases/` (cwd-relative) when run from sour
 
 ### Version label
 
-`Game.version_label` is pygamine's `VersionLabel` (ADR 0007): `v1.1.0` in a packaged build and the web, `v1.1.0-dev` from source, read from `pyproject.toml`, which the PyInstaller spec (`datas`) and `scripts/build_web.py` bundle. `Game.draw` draws it on every panel except `game` (so every menu page, never the board), before the notice slot; `Game.set_ui_scale` keeps its `ui_scale` in sync and it uses the money font in the dark navy `YELLOW_TEXT_COLOR` at `VERSION_LABEL_OPACITY` (the engine's light gray is unreadable on the yellow menus). The DISPLAY page's VERSION LABEL row (`set_version_label`, saved at once, default ON, reset by RESET UI together with the UI scale) switches it. `tests/test_version_label.py` draws it and checks no bottom-right menu button is covered at any UI scale.
+`Game.version_label` is pygamine's `VersionLabel` (ADR 0007): `v1.1.0` in a packaged build and the web, `v1.1.0-dev` from source, read from `pyproject.toml`, which the PyInstaller spec (`datas`) and `scripts/build_web.py` bundle. `Game.draw` draws it on every panel except `game` (so every menu page, never the board), before the notice slot; `SettingsScreens.set_ui_scale` keeps its `ui_scale` in sync and it uses the money font in the dark navy `YELLOW_TEXT_COLOR` at `VERSION_LABEL_OPACITY` (the engine's light gray is unreadable on the yellow menus). The DISPLAY page's VERSION LABEL row (`SettingsScreens.set_version_label`, saved at once, default ON, reset by RESET UI together with the UI scale) switches it. `tests/test_version_label.py` draws it and checks no bottom-right menu button is covered at any UI scale.
 
 ### Audio
 

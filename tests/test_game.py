@@ -16,7 +16,8 @@ import pytest
 import yaml
 
 from app.action_sounds import ActionSounds
-from app.game import CURSOR_HOTSPOT, CURSOR_STATE, Game, format_volume
+from app.game import CURSOR_HOTSPOT, CURSOR_STATE, Game
+from app.settings_screens import SettingsScreens, format_volume
 from app.game_persistence import GameSettings
 from domain.player import Player
 from gameplay.buildings.boosters import BoosterConfig
@@ -195,9 +196,9 @@ def make_game(assets, *, size=3, max_size=MAX_SIZE, starting_money=500) -> Game:
     _attach_fakes(game, assets)
     game.action_sounds = ActionSounds.from_config(settings["action_sounds"], assets)
     game.sell_effect = DustBursts(DustConfig.from_dict(settings["sell_effect"]))
-    game.old_master_volume = 1.0
-    game.old_music_volume = 0.5
-    game.old_sfx_volume = 0.5
+    game.default_music_volume = game.default_sfx_volume = 0.5
+    game.background_music_sound_path = assets.sound_path("bg")
+    game.settings_screens = SettingsScreens(game, game._clicked, game._activate)
     game.update_button_texts = Spy()
     game.skip_intro = False
     game.ui_scale = DEFAULT_UI_SCALE
@@ -661,8 +662,8 @@ def test_play_starts_a_new_game_with_no_save(assets):
     game.delete_data = Spy()
     game.load_data = Spy()
     game.add_objects = Spy()
-    game.set_music_label = Spy()
-    game.set_sfx_label = Spy()
+    game.settings_screens.set_music_label = Spy()
+    game.settings_screens.set_sfx_label = Spy()
 
     game.play()
 
@@ -691,7 +692,7 @@ def test_format_volume_is_a_clamped_rounded_percentage(volume, text):
 def test_set_master_label_rounds_to_a_percentage(assets):
     game = make_game(assets, size=3)
 
-    game.set_master_label(0.333)
+    game.settings_screens.set_master_label(0.333)
 
     assert (
         game.panel_manager["audio_settings"]["master_volume_entry_text"].text == "33%"
@@ -701,8 +702,8 @@ def test_set_master_label_rounds_to_a_percentage(assets):
 def test_set_music_and_sfx_labels_round_to_a_percentage(assets):
     game = make_game(assets, size=3)
 
-    game.set_music_label(0.567)
-    game.set_sfx_label(1.0)
+    game.settings_screens.set_music_label(0.567)
+    game.settings_screens.set_sfx_label(1.0)
 
     assert game.panel_manager["audio_settings"]["music_volume_entry_text"].text == "57%"
     assert game.panel_manager["audio_settings"]["sfx_volume_entry_text"].text == "100%"
@@ -711,10 +712,10 @@ def test_set_music_and_sfx_labels_round_to_a_percentage(assets):
 def test_set_music_label_clamps_out_of_range_values(assets):
     game = make_game(assets, size=3)
 
-    game.set_music_label(-0.5)
+    game.settings_screens.set_music_label(-0.5)
     assert game.panel_manager["audio_settings"]["music_volume_entry_text"].text == "0%"
 
-    game.set_music_label(1.5)
+    game.settings_screens.set_music_label(1.5)
     assert (
         game.panel_manager["audio_settings"]["music_volume_entry_text"].text == "100%"
     )
@@ -725,8 +726,8 @@ def test_set_window_size_and_mode_labels(assets):
     game.display.resolution = (1280, 720)
     game.display.window_mode = "windowed"
 
-    game.set_window_size_label()
-    game.set_window_mode_label()
+    game.settings_screens.set_window_size_label()
+    game.settings_screens.set_window_mode_label()
 
     assert (
         game.panel_manager["display_settings"]["window_size_entry_text"].text
@@ -885,7 +886,11 @@ def test_on_exit_request_from_audio_settings_restores_snapshotted_volumes(assets
     game = make_game(assets, size=3)
     game.panel_manager.current_panel = "audio_settings"
     game.audio._master, game.audio._music, game.audio._sfx = 0.1, 0.9, 0.9
-    game.old_master_volume, game.old_music_volume, game.old_sfx_volume = 0.6, 0.2, 0.3
+    (
+        game.settings_screens.old_master_volume,
+        game.settings_screens.old_music_volume,
+        game.settings_screens.old_sfx_volume,
+    ) = 0.6, 0.2, 0.3
 
     game.on_exit_request()
 
@@ -955,7 +960,11 @@ def test_on_exit_request_back_navigation_spawns_clouds_once(assets, panel):
 def test_on_exit_request_from_audio_settings_resets_the_labels(assets):
     game = make_game(assets, size=3)
     game.panel_manager.current_panel = "audio_settings"
-    game.old_master_volume, game.old_music_volume, game.old_sfx_volume = 0.6, 0.2, 0.3
+    (
+        game.settings_screens.old_master_volume,
+        game.settings_screens.old_music_volume,
+        game.settings_screens.old_sfx_volume,
+    ) = 0.6, 0.2, 0.3
 
     game.on_exit_request()
 
@@ -1199,7 +1208,7 @@ def test_change_language_saves_it_and_re_texts_the_labels_at_once(assets):
     assert label.text == "PLAY"
     localization.on_language_changed(game._on_language_changed)
     try:
-        game.change_language("tr")
+        game.settings_screens.change_language("tr")
     finally:
         localization.remove_language_changed(game._on_language_changed)
         label.on_removed()
@@ -1215,7 +1224,7 @@ def test_change_language_rejects_an_unknown_language_before_saving(assets):
     record_saves(game)
 
     with pytest.raises(KeyError):
-        game.change_language("xx")
+        game.settings_screens.change_language("xx")
 
     assert game.saved == []
     assert localization.language == "en"
@@ -1226,10 +1235,10 @@ def test_cycle_language_wraps_around_the_available_languages(assets, delta):
     game = make_game(assets, size=3)
     record_saves(game)
 
-    game.cycle_language(delta)
+    game.settings_screens.cycle_language(delta)
     assert localization.language == "tr"
 
-    game.cycle_language(delta)
+    game.settings_screens.cycle_language(delta)
     assert localization.language == "en"
     assert game.saved == [("language", "tr"), ("language", "en")]
 
@@ -1239,7 +1248,7 @@ def test_set_skip_intro_saves_it_and_updates_the_label(assets):
     record_saves(game)
     label = game.panel_manager["game_settings"]["skip_intro_entry_text"]
 
-    game.set_skip_intro(True)
+    game.settings_screens.set_skip_intro(True)
     assert (game.skip_intro, label.text, game.saved) == (
         True,
         "ON",
@@ -1247,7 +1256,7 @@ def test_set_skip_intro_saves_it_and_updates_the_label(assets):
     )
 
     localization.set_language("tr")
-    game.set_skip_intro(False)
+    game.settings_screens.set_skip_intro(False)
     assert (game.skip_intro, label.text) == (False, "KAPALI")
 
 
@@ -1256,7 +1265,7 @@ def test_the_window_mode_label_is_translated(assets):
     localization.set_language("tr")
     game.display.window_mode = "borderless"
 
-    game.set_window_mode_label()
+    game.settings_screens.set_window_mode_label()
 
     assert (
         game.panel_manager["display_settings"]["window_mode_entry_text"].text

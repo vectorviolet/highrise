@@ -9,11 +9,8 @@ import pytest
 import yaml
 
 import pygamine
-from app.game import (
-    Game,
-    format_percent,
-    format_volume,
-)
+from app.game import Game
+from app.settings_screens import format_percent, format_volume
 from pygamine.util.localization import localization
 from ui.ui_scale import UI_SCALES
 
@@ -166,7 +163,7 @@ def test_red_and_green_menu_buttons_load_with_the_blue_ones_nine_slice():
 @pytest.mark.parametrize("scale", UI_SCALES)
 def test_continue_is_above_new_game_above_go_back(scale):
     game = started_game()
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
     page = game.panel_manager["play"]
 
     assert (
@@ -202,7 +199,7 @@ def test_percent_text_follows_the_language(language, text):
 )
 def test_open_values_re_text_when_the_language_changes(language, template):
     game = started_game()
-    game.set_ui_scale(110)
+    game.settings_screens.set_ui_scale(110)
     other = "en" if language == "tr" else "tr"
     game.watch_language()
     try:
@@ -231,7 +228,7 @@ def test_open_values_re_text_when_the_language_changes(language, template):
 def test_the_credits_lockup_and_profile_rows_fit_and_are_centered(language, scale):
     game = started_game()
     localization.set_language(language)
-    game.set_ui_scale(scale)
+    game.settings_screens.set_ui_scale(scale)
     scroller = game.panel_manager["credits"]["credits_scroller"]
     # The scroller takes its targets out of the panel and has no public way to list
     # them, so this reads its private lists (the objects are otherwise unreachable).

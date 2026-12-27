@@ -73,13 +73,13 @@ def boot_game() -> None:
                 print(f"  {panel} ({code}): OK")
         # Every UI scale step, rebuilding the panels live as the setting does.
         for scale in UI_SCALES:
-            game.set_ui_scale(scale)
+            game.settings_screens.set_ui_scale(scale)
             for panel in PANELS:
                 game.open_panel(panel)
                 game.update()
                 game.draw()
             print(f"  every panel at UI scale {scale}%: OK")
-        game.set_ui_scale(DEFAULT_UI_SCALE)
+        game.settings_screens.set_ui_scale(DEFAULT_UI_SCALE)
     finally:
         game.unwatch_language()
         localization.set_language("en")
