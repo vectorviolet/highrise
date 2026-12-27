@@ -1,7 +1,7 @@
 # Session logs and a LOGS button
-<!-- index | refs: #136 | area: Settings, release -->
+<!-- index | refs: #136, PR #137 | area: Settings, release -->
 
-**Date:** 2026-12-27 · **Area:** Settings, release · **Issue:** [#136](https://github.com/vectorviolet/highrise/issues/136)
+**Date:** 2026-12-27 · **Area:** Settings, release · **Issue:** [#136](https://github.com/vectorviolet/highrise/issues/136) · **PR:** [#137](https://github.com/vectorviolet/highrise/pull/137)
 
 ## Context
 
