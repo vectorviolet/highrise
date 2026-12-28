@@ -1,6 +1,9 @@
 """The desktop save: a SQLite database (pygamine's `Database`), tables `game`, `buildings`,
 `tasks` and `settings`. The browser never imports SQLite (see `browser_saves.py`)."""
 
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from app.saves import (
@@ -18,6 +21,8 @@ from ui.ui_scale import DEFAULT_UI_SCALE, UI_SCALES
 
 if TYPE_CHECKING:
     from pygamine import Database
+
+logger = logging.getLogger(__name__)
 
 # Each table as a new database gets it. The `tasks` and `settings` tables are their own,
 # so saves made before them load unchanged: the `game` table keeps its columns.
@@ -71,6 +76,22 @@ class SqliteSaves:
         rows = self.database.execute_safely(query, True)
         assert rows is not None
         return rows
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        """One connection for the `database.execute` calls inside, committed once at the
+        end. On any error nothing is written, and the error is raised again."""
+        self.database.connect()
+        try:
+            yield
+            self.database.commit()
+        except Exception as error:
+            assert self.database.connection is not None
+            self.database.connection.rollback()
+            logger.error("Saving failed, nothing was written: %s", error)
+            raise
+        finally:
+            self.database.disconnect()
 
     def _create_tables(self) -> None:
         for statement in TABLES:
@@ -142,32 +163,33 @@ class SqliteSaves:
         return tuple(records)
 
     def save(self, data: SaveData) -> bool:
-        """A failed write raises `DatabaseError`, so this returns True."""
-        self.database.execute_safely(
-            "UPDATE game SET age_number=?, size=?, money=?",
-            params=(data.age_number, data.size, data.money),
-        )
-        self.database.execute_safely("DELETE FROM buildings")
-        self.database.execute_safely(
-            "UPDATE tasks SET done=?, boost_unlocked=?",
-            params=(
-                ",".join(str(i) for i in sorted(data.tasks_done)),
-                int(data.boost_unlocked),
-            ),
-        )
-        for building in data.buildings:
-            self.database.execute_safely(
-                "INSERT INTO buildings(level, row, column, door_side, booster, "
-                "income_fraction) VALUES(?, ?, ?, ?, ?, ?)",
+        """A failed write raises and leaves the previous save, so this returns True."""
+        with self._transaction():
+            self.database.execute(
+                "UPDATE game SET age_number=?, size=?, money=?",
+                params=(data.age_number, data.size, data.money),
+            )
+            self.database.execute("DELETE FROM buildings")
+            self.database.execute(
+                "UPDATE tasks SET done=?, boost_unlocked=?",
                 params=(
-                    building.level,
-                    building.row,
-                    building.column,
-                    building.door_side,
-                    int(building.booster),
-                    building.income_fraction,
+                    ",".join(str(i) for i in sorted(data.tasks_done)),
+                    int(data.boost_unlocked),
                 ),
             )
+            for building in data.buildings:
+                self.database.execute(
+                    "INSERT INTO buildings(level, row, column, door_side, booster, "
+                    "income_fraction) VALUES(?, ?, ?, ?, ?, ?)",
+                    params=(
+                        building.level,
+                        building.row,
+                        building.column,
+                        building.door_side,
+                        int(building.booster),
+                        building.income_fraction,
+                    ),
+                )
         return True
 
     def has_save_data(self, age_number: int, building_count: int) -> bool:
@@ -176,11 +198,13 @@ class SqliteSaves:
         return building_count > 0 or age_number > new_age
 
     def reset(self) -> None:
-        self.database.execute_safely(
-            "UPDATE game SET age_number=?, size=?, money=?", params=self._new_board()
-        )
-        self.database.execute_safely("DELETE FROM buildings")
-        self.database.execute_safely("UPDATE tasks SET done='', boost_unlocked=0")
+        with self._transaction():
+            self.database.execute(
+                "UPDATE game SET age_number=?, size=?, money=?",
+                params=self._new_board(),
+            )
+            self.database.execute("DELETE FROM buildings")
+            self.database.execute("UPDATE tasks SET done='', boost_unlocked=0")
 
     def load_settings(self) -> GameSettings:
         self._create_tables()
@@ -220,10 +244,11 @@ class SqliteSaves:
         )
 
     def save_audio_settings(self, master: float, music: float, sfx: float) -> None:
-        self.database.execute_safely(
-            "UPDATE game SET music_volume=?, sfx_volume=?", params=(music, sfx)
-        )
-        # The master volume is a player setting, so New Game keeps it.
-        self.database.execute_safely(
-            "UPDATE settings SET master_volume=?", params=(master,)
-        )
+        with self._transaction():
+            self.database.execute(
+                "UPDATE game SET music_volume=?, sfx_volume=?", params=(music, sfx)
+            )
+            # The master volume is a player setting, so New Game keeps it.
+            self.database.execute(
+                "UPDATE settings SET master_volume=?", params=(master,)
+            )

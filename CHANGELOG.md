@@ -15,6 +15,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Updated to pygamine v2.1.0. The weekly store-drift and the `Web smoke` workflows follow the submodule to it.
 
+### Fixed
+
+- A desktop save is written in one transaction: a write that fails or is interrupted partway leaves the previous save as it was, instead of a half-written one with buildings missing ([#142](https://github.com/vectorviolet/highrise/issues/142)).
+
 ## [1.2.0] – 2026-12-11
 
 ### Added
