@@ -117,7 +117,7 @@ def test_the_board_and_the_saved_settings_are_logged(caplog):
     click(game, "audio_settings", "save_button")
 
     board = "age 1, 2x2 tiles, 0 buildings, highest level 0, money "
-    board += str(game.player.money)
+    board += str(game.session.player.money)
     for line in (
         f"Save loaded: {board}",
         "New game: the saved board is deleted",

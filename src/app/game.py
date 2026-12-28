@@ -3,7 +3,6 @@ from collections.abc import Callable
 import logging
 import os
 from pathlib import Path
-from random import choice
 
 import pygame
 import yaml
@@ -11,21 +10,11 @@ import yaml
 from app.action_sounds import ActionSounds
 from app.autosave import Autosave
 from app.browser_saves import BrowserSaves
-from app.game_events import GameEventsMixin
-from app.saves import (
-    BuildingRecord,
-    GameSettings,
-    SaveData,
-    Saves,
-    Volumes,
-    valid_door_side,
-    valid_fraction,
-    valid_level,
-)
+from app.game_events import GameEvents
+from app.saves import GameSettings, SaveData, Saves, Volumes
 from app.settings_screens import SettingsScreens
 from app.sqlite_saves import SqliteSaves
 from app.storage_notices import StorageNotices
-from domain.player import Player
 from gameplay.buildings import sprites
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
@@ -33,7 +22,8 @@ from gameplay.day_night import DayNight, LitWindows
 from gameplay.sky_bodies import MOON, SUN, CloudFade, SkyBodies, SkyFill
 from gameplay.stars import Stars
 from gameplay.clouds.cloud_container import OneShotCloudAnimation, LoopingCloudAnimation
-from gameplay.tasks import AgeTasks, TasksConfig
+from gameplay.session import GameSession, Refusal
+from gameplay.tasks import TasksConfig
 from gameplay.tile_selector import TileSelector
 from gameplay.tilemap import Tilemap
 from pygamine import ALPHA_BLIT
@@ -152,7 +142,7 @@ def has_sound(assets: AssetManager, key: str) -> bool:
     return True
 
 
-class Game(GameEventsMixin, Application):
+class Game(Application):
     # What _highlight_boosted_tiles last lit up (the booster and where it stood, and the board).
     _highlight_key: tuple | None = None
     _highlight_tilemap: Tilemap | None = None
@@ -221,10 +211,14 @@ class Game(GameEventsMixin, Application):
         self._load_action_feedback()
 
         self.info_panel = InfoPanel(self.panel_manager)
-        self.tile_selector = TileSelector(self.tilemap, self.mouse, self.buildings)
+        # The tilemap comes with the save (see _apply_save).
+        self.tile_selector = TileSelector(None, self.mouse, self.session.buildings)
         self.cloud_animation = OneShotCloudAnimation(self.size)
         self._init_saves()
-        self.settings_screens = SettingsScreens(self, self._clicked, self._activate)
+        self.events = GameEvents(self)
+        self.settings_screens = SettingsScreens(
+            self, self.events.clicked, self.events.activate
+        )
 
         self.handlers = self._handler_table()
         self.menu_controllers: dict = {}
@@ -238,10 +232,9 @@ class Game(GameEventsMixin, Application):
             raise RuntimeError("Missing assets:\n" + "\n".join(missing))
 
     def _init_gameplay(self, gameplay: dict) -> None:
-        """The player, the board and the rules, from the `gameplay` settings."""
-        self.tilemap: Tilemap | None = None
+        """The session (player, board, rules), from the `gameplay` settings."""
         self.day_night: DayNight | None = None
-        self.buildings = Buildings(
+        buildings = Buildings(
             on_merge=self._on_buildings_merged,
             on_payout=self._on_building_payout,
             on_carried_income=self.show_gain_and_earn,
@@ -250,18 +243,16 @@ class Game(GameEventsMixin, Application):
             ),
         )
         self.cloud_count = gameplay["cloud_count"]
-        self.max_size = gameplay["max_map_size"]
-        self.max_building_level = sprites.checked_max_level(
-            gameplay["max_building_level"]
-        )
+        max_size = gameplay["max_map_size"]
+        max_building_level = sprites.checked_max_level(gameplay["max_building_level"])
         # The age tasks (config/tasks.yaml): they gate NEXT AGE and unlock BOOST.
-        self.tasks = AgeTasks(
-            TasksConfig.load(AGES, self.max_building_level, self.max_size**2),
-            self.buildings,
-            AGES,
+        self.session = GameSession(
+            buildings,
+            TasksConfig.load(AGES, max_building_level, max_size**2),
+            max_size=max_size,
+            max_building_level=max_building_level,
         )
         self.starting_money = gameplay["starting_money"]
-        self.player = Player()
 
     def _init_money_texts(self) -> None:
         """The money font and the floating money texts."""
@@ -293,15 +284,15 @@ class Game(GameEventsMixin, Application):
     def _handler_table(self) -> dict[str, Callable[[pygame.Event], None]]:
         """The event handler of each panel."""
         return {
-            "menu": self.handle_menu_events,
-            "play": self.handle_play_events,
+            "menu": self.events.handle_menu_events,
+            "play": self.events.handle_play_events,
             "settings": self.settings_screens.handle_settings_events,
             "display_settings": self.settings_screens.handle_display_settings_events,
             "audio_settings": self.settings_screens.handle_audio_settings_events,
             "game_settings": self.settings_screens.handle_game_settings_events,
-            "credits": self.handle_credits_events,
-            "game": self.handle_game_events,
-            "thanks": self.handle_thanks_events,
+            "credits": self.events.handle_credits_events,
+            "game": self.events.handle_game_events,
+            "thanks": self.events.handle_thanks_events,
         }
 
     def _init_saves(self) -> None:
@@ -315,8 +306,8 @@ class Game(GameEventsMixin, Application):
             self.saves = BrowserSaves(
                 self.starting_money,
                 volumes,
-                self.buildings.max_age_number,
-                self.max_size,
+                self.session.buildings.max_age_number,
+                self.session.max_size,
             )
         else:
             # SQLite and the threaded splash are never loaded by the browser.
@@ -386,8 +377,8 @@ class Game(GameEventsMixin, Application):
         self.register_cursor()
 
         self.load_data()
-        logger.info("Save loaded: %s", self._describe_board())
-        self.tile_selector.tilemap = self.tilemap
+        logger.info("Save loaded: %s", self.session.describe_board())
+        self.tile_selector.tilemap = self.session.tilemap
         self.add_objects()
 
         self._reset_session_ui()
@@ -458,7 +449,7 @@ class Game(GameEventsMixin, Application):
         # Kept across New Game (the same time and look); only added to the panel again.
         if self.day_night is None:
             self.day_night = DayNight.from_env(
-                os.environ, self.buildings, self._ground_polygons
+                os.environ, self.session.buildings, self._ground_polygons
             )
         if self.day_night is not None:
             # The sky color first, then the stars (the night tint covers both), then the sun,
@@ -474,8 +465,8 @@ class Game(GameEventsMixin, Application):
                 "game", "cloud_fade", CloudFade(self.day_night, clouds)
             )
         self.panel_manager.add_object("game", "clouds", clouds)
-        self.panel_manager.add_object("game", "tiles", self.tilemap)
-        self.panel_manager.add_object("game", "buildings", self.buildings)
+        self.panel_manager.add_object("game", "tiles", self.session.tilemap)
+        self.panel_manager.add_object("game", "buildings", self.session.buildings)
         if self.day_night is not None:
             # The tint and light map over the board, then look B's lit windows over them (bright);
             # the sell dust and the rest of the world's effects come after, over the windows.
@@ -496,8 +487,8 @@ class Game(GameEventsMixin, Application):
     def _ground_polygons(self) -> list[list[tuple[float, float]]]:
         """The board's tile outlines in window pixels (the day and night prototype keeps the
         ground light to them)."""
-        assert self.tilemap is not None
-        return [tile.corners_of_unselected_polygon for tile in self.tilemap.tiles()]
+        tilemap = self.session.tilemap
+        return [tile.corners_of_unselected_polygon for tile in tilemap.tiles()]
 
     def build_panels(self) -> None:
         """Loads config/panels.yaml into the panel manager and wires up what the
@@ -617,7 +608,7 @@ class Game(GameEventsMixin, Application):
         self.floating_texts.scale = self.ui_scale / 100
         money_text = panel["money_text"]
         if self.money_listener is not None:
-            self.player.remove_money_listener(self.money_listener)
+            self.session.player.remove_money_listener(self.money_listener)
         # money_text is only the layout (its anchored rectangle, font and color): the
         # odometer owns the text and draws it, rolling.
         money_text.active = False
@@ -630,10 +621,10 @@ class Game(GameEventsMixin, Application):
             panel["money_panel"].rect,
             panel["money_icon"].rect.right + gap,
         )
-        self.shown_money = self.player.money
+        self.shown_money = self.session.player.money
         self.money_listener = self._on_money_changed
-        self.player.add_money_listener(self.money_listener)
-        self.odometer.snap(format_money(self.player.money))
+        self.session.player.add_money_listener(self.money_listener)
+        self.odometer.snap(format_money(self.session.player.money))
 
     def _on_money_changed(self, money: int) -> None:
         direction = 1 if money > self.shown_money else -1
@@ -641,26 +632,6 @@ class Game(GameEventsMixin, Application):
             format_money(money), direction, pygame.time.get_ticks()
         )
         self.shown_money = money
-
-    @property
-    def _tilemap(self) -> Tilemap:
-        assert self.tilemap is not None, "tilemap not loaded yet"
-        return self.tilemap
-
-    def _describe_board(self) -> str:
-        """The board in one line, for the session log."""
-        tilemap = self._tilemap
-        highest = max((b.level for b in self.buildings), default=0)
-        return (
-            f"age {self.buildings.age_number + 1}, "
-            f"{tilemap.row_count}x{tilemap.column_count} tiles, "
-            f"{len(self.buildings)} buildings, highest level {highest}, "
-            f"money {self.player.money}"
-        )
-
-    def _board_is_full(self) -> bool:
-        tilemap = self._tilemap
-        return len(self.buildings) == tilemap.row_count * tilemap.column_count
 
     def update_button_texts(self) -> None:
         panel = self.panel_manager["game"]
@@ -673,30 +644,31 @@ class Game(GameEventsMixin, Application):
             panel[name].set_text(text, state="hover")
 
     def _expand_hover_text(self) -> str:
-        tilemap = self._tilemap
+        tilemap = self.session.tilemap
         if tilemap.is_max_size():
             return tr("game.max_size")
         return format_money(tilemap.get_expand_cost())
 
     def _build_hover_text(self) -> str:
-        if self._board_is_full():
+        if self.session.board_is_full():
             return tr("game.tiles_full")
-        return format_money(self.buildings.get_build_cost())
+        return format_money(self.session.buildings.get_build_cost())
 
     def _boost_hover_text(self) -> str:
-        if not self.tasks.boost_unlocked:
+        if not self.session.tasks.boost_unlocked:
             return tr("game.locked")
-        if self._board_is_full():
+        if self.session.board_is_full():
             return tr("game.tiles_full")
-        return format_money(self.buildings.get_booster_cost())
+        return format_money(self.session.buildings.get_booster_cost())
 
     def _next_age_hover_text(self) -> str:
-        if self.buildings.age_number == self.buildings.max_age_number:
+        buildings = self.session.buildings
+        if buildings.age_number == buildings.max_age_number:
             return tr("game.max_age")
-        if not self.tasks.all_done():
+        if not self.session.tasks.all_done():
             # Open tasks lock NEXT AGE however much cash there is.
             return tr("game.locked")
-        return format_money(self.tasks.next_age_cost())
+        return format_money(self.session.tasks.next_age_cost())
 
     def handle_event(self, event: pygame.Event) -> None:
         super().handle_event(event)
@@ -733,7 +705,7 @@ class Game(GameEventsMixin, Application):
         """The world's part of one update that is not a panel's: the buildings and the transition
         clouds. (On the game panel the panel's own update steps the buildings once more, and its
         looping clouds, so a desktop update moves the buildings twice.)"""
-        self.buildings.update()
+        self.session.buildings.update()
         self.cloud_animation.update()
 
     def _motion_step(self) -> None:
@@ -768,13 +740,16 @@ class Game(GameEventsMixin, Application):
     def _update_tasks(self) -> None:
         """Measures and latches the tasks; a newly done one updates the buttons' texts (BOOST
         and NEXT AGE show LOCKED until their tasks are done)."""
-        if self.tasks.update():
+        if self.session.tasks.update():
             self.update_button_texts()
 
     def _close_stale_info_panel(self) -> None:
         # A finished merge replaces both buildings; don't keep showing (or
         # selling) one that's no longer on the board.
-        if self.info_panel.is_active and self.info_panel.building not in self.buildings:
+        if (
+            self.info_panel.is_active
+            and self.info_panel.building not in self.session.buildings
+        ):
             self.info_panel.close()
 
     def _highlighted_booster(self) -> Building | None:
@@ -799,10 +774,11 @@ class Game(GameEventsMixin, Application):
         position = self.mouse.position
         # The sprite in front wins: walk front to back and stop at the first opaque pixel under
         # the mouse; a booster lights its tiles only if that sprite is a booster.
-        for building in reversed(self.buildings):
+        buildings = self.session.buildings
+        for building in reversed(buildings):
             if building.is_over(position):
                 return building
-        for booster in self.buildings.boosters_on_board():
+        for booster in buildings.boosters_on_board():
             if booster.tile.is_mouse_over(position):
                 return booster
         return None
@@ -812,18 +788,19 @@ class Game(GameEventsMixin, Application):
         over it, in one style (nothing otherwise). The tiles are only walked when the booster,
         its tile or age, or the board changes: nothing shown costs one comparison per frame."""
         booster = self._highlighted_booster()
-        shown = booster if booster is not None and booster in self.buildings else None
+        buildings = self.session.buildings
+        shown = booster if booster is not None and booster in buildings else None
         key = (
             None
             if shown is None
             else (shown, shown.tile.row_number, shown.tile.column_number, shown.age)
         )
-        tilemap = self._tilemap
+        tilemap = self.session.tilemap
         if key == self._highlight_key and tilemap is self._highlight_tilemap:
             return
         self._highlight_key, self._highlight_tilemap = key, tilemap
         for tile in tilemap.tiles():
-            tile.highlighted = shown is not None and self.buildings.covers(
+            tile.highlighted = shown is not None and buildings.covers(
                 shown, tile.row_number, tile.column_number
             )
 
@@ -859,10 +836,10 @@ class Game(GameEventsMixin, Application):
                 tr(f"tasks.{task.type}", target=task.target),
                 int(value),
                 task.target,
-                self.tasks.is_done(index),
+                self.session.tasks.is_done(index),
             )
             for index, (task, value) in enumerate(
-                zip(self.tasks.tasks, self.tasks.values)
+                zip(self.session.tasks.tasks, self.session.tasks.values)
             )
         ]
 
@@ -870,9 +847,9 @@ class Game(GameEventsMixin, Application):
         """The checklist, repainted only when a shown number, the UI scale or the language
         change (the texts are looked up only then)."""
         key = (
-            self.tasks.age_number,
-            tuple(int(v) for v in self.tasks.values),
-            self.tasks.done,
+            self.session.tasks.age_number,
+            tuple(int(v) for v in self.session.tasks.values),
+            self.session.tasks.done,
             self.ui_scale,
             localization.language,
         )
@@ -886,7 +863,7 @@ class Game(GameEventsMixin, Application):
     def _draw_task_list(self) -> None:
         """The checklist over the NEXT AGE button while the mouse is on it. Nothing in the last
         age, which has no tasks."""
-        if not self.tasks.tasks:
+        if not self.session.tasks.tasks:
             return
         button = self.panel_manager["game"]["next_age_button"]
         if not button.rect.collidepoint(self.mouse.position):
@@ -909,145 +886,75 @@ class Game(GameEventsMixin, Application):
             if self.info_panel.is_active:
                 self.info_panel.close()
             else:
-                logger.info("Leaving the board, saving: %s", self._describe_board())
+                logger.info(
+                    "Leaving the board, saving: %s", self.session.describe_board()
+                )
                 self.save_game()
                 self.open_panel("menu")
         elif panel in BACK_TARGETS:
             self.open_panel(BACK_TARGETS[panel])
 
-    # ── Game mechanics ────────────────────────────────────────────────────────
+    # ── Game mechanics: the session's rules, with their feedback ──
 
     def expand(self) -> None:
-        tilemap = self._tilemap
-        if tilemap.is_max_size() or not self._spend(tilemap.get_expand_cost()):
+        cost = self.session.expand()
+        if isinstance(cost, Refusal):
             return
-
-        tilemap.expand()
-
-        for building in self.buildings:
-            building.tile = tilemap[building.tile.row_number - 1][
-                building.tile.column_number - 1
-            ]
-
+        self._show_spend(cost)
         self.update_button_texts()
         self.audio.play_sfx(self.click_sound_path)
         self.request_autosave()
 
-    def add_building(
-        self,
-        level,
-        row_number,
-        column_number,
-        door_side: str | None = None,
-        *,
-        booster: bool = False,
-        income_fraction: float = 0.0,
-    ) -> Building:
-        """Add a building (or a booster) and return it; `door_side=None` picks a random side
-        (a newly built one)."""
-        tilemap = self._tilemap
-        new_building = self.buildings.create(
-            level,
-            tilemap[row_number - 1][column_number - 1],
-            door_side=door_side,
-            booster=booster,
-            income_fraction=income_fraction,
-        )
-        self.buildings.append(new_building)
-        self.buildings.sort_by_depth()
-
-        # Buildings are also added while a save loads, before the game panel exists.
-        if (
-            "game" in self.panel_manager
-            and "build_button_text" in self.panel_manager["game"]
-        ):
-            self.update_button_texts()
-        return new_building
-
     def create_building(self) -> None:
-        self._build_on_random_empty_tile(self.buildings.get_build_cost())
+        self._build()
 
     def create_booster(self) -> None:
-        if not self.tasks.boost_unlocked:
-            return
-        placed = self._build_on_random_empty_tile(
-            self.buildings.get_booster_cost(), booster=True
-        )
+        placed = self._build(booster=True)
         if placed is not None:
             # Show what it covers for a moment, though the mouse is on the toolbar.
             self._placed_booster = placed
             self._placed_until = (
-                pygame.time.get_ticks() + self.buildings.boosters.placed_highlight_ms
+                pygame.time.get_ticks()
+                + self.session.buildings.boosters.placed_highlight_ms
             )
 
-    def _build_on_random_empty_tile(
-        self, cost: int, *, booster: bool = False
-    ) -> Building | None:
-        """Puts a level 1 building (or booster) of the current age on a random empty tile and
-        pays `cost`, and returns it; nothing happens (None) when the player can't pay or the
-        board is full."""
-        if not self.player.can_afford(cost):
+    def _build(self, *, booster: bool = False) -> Building | None:
+        """Buys a building (or booster) and returns it; None when the session refused."""
+        built = self.session.build(booster=booster)
+        if isinstance(built, Refusal):
             return None
-
-        tilemap = self._tilemap
-        all_tiles = {
-            (r + 1, c + 1)
-            for r in range(tilemap.row_count)
-            for c in range(tilemap.column_count)
-        }
-        occupied = {(b.tile.row_number, b.tile.column_number) for b in self.buildings}
-        empty_tiles = list(all_tiles - occupied)
-
-        if empty_tiles:
-            row_number, column_number = choice(empty_tiles)
-            new_building = self.add_building(
-                1, row_number, column_number, booster=booster
-            )
-            self._spend(cost)
-            self.audio.play_sfx(self.action_sounds.build(self.buildings.age_number))
-            self.request_autosave()
-            return new_building
-        return None
-
-    def set_age(self, age_number) -> None:
-        if age_number <= self.buildings.max_age_number:
-            self.buildings.set_age(age_number)
-            self.update_button_texts()
+        self.update_button_texts()
+        self._show_spend(built.cost)
+        self.audio.play_sfx(self.action_sounds.build(self.session.buildings.age_number))
+        self.request_autosave()
+        return built.building
 
     def next_age(self) -> None:
-        if self.buildings.age_number >= self.buildings.max_age_number:
-            return
-        # Check everything first, then pay: a refused NEXT AGE costs nothing.
+        # First, so that a task done since the last frame shows even when NEXT AGE is refused.
         self._update_tasks()
-        cost = self.tasks.next_age_cost()
-        if not self.tasks.all_done() or not self.player.can_afford(cost):
+        cost = self.session.next_age()
+        if isinstance(cost, Refusal):
             return
-        paid = self._spend(cost)
-        assert paid
-        self.set_age(self.buildings.age_number + 1)
-        logger.info("Next age: %s", self._describe_board())
+        self._show_spend(cost)
+        self.update_button_texts()
+        logger.info("Next age: %s", self.session.describe_board())
         self.audio.play_sfx(self.action_sounds.next_age)
         self.request_autosave()
 
     def move_buildings(self, rotation: str) -> None:
         if self.tile_selector.is_active:
             return
-        self.buildings.move(rotation, self._tilemap, self.max_building_level)
+        self.session.move_buildings(rotation)
         self.request_autosave()
 
     def show_gain_and_earn(self, building: Building, amount: int) -> None:
         """Pays `amount` as it is (no booster multiplier) with its "+amount" text over
         `building`: the whole dollar a merge makes of two buildings' held-back cents."""
-        self.player.earn(amount)
+        self.session.player.earn(amount)
         self.show_gain(building, amount)
 
     def _on_building_payout(self, building: Building, amount: int) -> None:
-        # The boosters covering the building's tile raise what it earns this moment.
-        amount = building.boosted_income(
-            amount, self.buildings.income_multiplier(building)
-        )
-        self.player.earn(amount)
-        self.show_gain(building, amount)
+        self.show_gain(building, self.session.pay_out(building, amount))
 
     def show_gain(self, building: Building, amount: int) -> None:
         """A green "+amount" over `building`: a payout or a sale."""
@@ -1058,12 +965,9 @@ class Game(GameEventsMixin, Application):
                 pygame.time.get_ticks(),
             )
 
-    def _spend(self, amount: int) -> bool:
-        """Pays `amount` if the player can afford it, and floats a red "-amount" down
-        from the bottom of the digits, right-aligned with it (it may fall past
-        the bottom of the screen). Returns whether it was paid."""
-        if not self.player.spend(amount):
-            return False
+    def _show_spend(self, amount: int) -> None:
+        """Floats a red "-amount" down from the bottom of the cash display's digits,
+        right-aligned with it (it may fall past the bottom of the screen)."""
         if amount > 0:
             # The text's top starts at the bottom of the digits: the baseline.
             label = self.panel_manager["game"]["money_text"]
@@ -1072,7 +976,6 @@ class Game(GameEventsMixin, Application):
                 amount,
                 pygame.time.get_ticks(),
             )
-        return True
 
     def open_panel(self, tab: str) -> None:
         if tab == "exit":
@@ -1087,7 +990,7 @@ class Game(GameEventsMixin, Application):
         self.panel_manager.open_panel(tab)
         self.cloud_animation.create_clouds()
         if tab == "game":
-            logger.info("Board opened: %s", self._describe_board())
+            logger.info("Board opened: %s", self.session.describe_board())
 
     def new_game(self) -> None:
         logger.info("New game: the saved board is deleted")
@@ -1103,19 +1006,21 @@ class Game(GameEventsMixin, Application):
         info panel, the toolbar hover texts and the settings labels."""
         self.floating_texts.clear()
         self.sell_effect.clear()
-        self.set_age(self.buildings.age_number)
+        # Remakes every building, so none keeps a payout timer from before.
+        self.session.buildings.set_age(self.session.buildings.age_number)
         self.info_panel.close()
         self._refresh_ui_texts()
 
     def _refresh_ui_texts(self) -> None:
         """Re-texts what panels.yaml cannot: the toolbar hover texts and the
         labels the game sets from code. Touches nothing but texts."""
-        self.odometer.snap(format_money(self.player.money))
+        self.odometer.snap(format_money(self.session.player.money))
         self.update_button_texts()
         self.settings_screens.refresh_labels()
 
     def has_save_data(self) -> bool:
-        return self.saves.has_save_data(self.buildings.age_number, len(self.buildings))
+        buildings = self.session.buildings
+        return self.saves.has_save_data(buildings.age_number, len(buildings))
 
     def play(self) -> None:
         if self.has_save_data():
@@ -1186,54 +1091,15 @@ class Game(GameEventsMixin, Application):
         self._show_storage_notice()
 
     def _apply_save(self, data: SaveData) -> None:
-        self.player.money = data.money
+        self.session.apply_save(data)
         self.audio.set_music_volume(data.volumes.music)
         self.audio.set_sfx_volume(data.volumes.sfx)
-        self.tilemap = Tilemap(data.size, self.max_size)
-        self.tile_selector.tilemap = self.tilemap
-        self.buildings.age_number = data.age_number
-        self.buildings.clear()
-        for record in data.buildings:
-            self._restore_building(record)
-        self.tasks.restore(set(data.tasks_done), data.boost_unlocked)
-
-    def _restore_building(self, record: BuildingRecord) -> None:
-        """Puts one saved building on the board, its values held to what a building can
-        have."""
-        level, row, column, door_side, booster, fraction = record
-        maximum = (
-            self.buildings.boosters.max_level if booster else self.max_building_level
-        )
-        self.add_building(
-            valid_level(level, row, column, maximum),
-            row,
-            column,
-            valid_door_side(door_side, row, column),
-            booster=booster,
-            income_fraction=valid_fraction(fraction, row, column),
-        )
+        self.tile_selector.tilemap = self.session.tilemap
 
     def _capture_save(self) -> SaveData:
         """What a save holds, from the live game."""
-        tilemap = self._tilemap
-        return SaveData(
-            self.buildings.age_number,
-            tilemap.row_count,
-            self.player.money,
-            tuple(
-                BuildingRecord(
-                    b.level,
-                    b.tile.row_number,
-                    b.tile.column_number,
-                    b.door_side,
-                    b.is_booster,
-                    b.income_fraction,
-                )
-                for b in self.buildings
-            ),
-            frozenset(self.tasks.done),
-            self.tasks.boost_unlocked,
-            Volumes(self.audio.music_volume(), self.audio.sfx_volume()),
+        return self.session.capture_save(
+            Volumes(self.audio.music_volume(), self.audio.sfx_volume())
         )
 
     def save_game(self) -> None:
@@ -1241,7 +1107,7 @@ class Game(GameEventsMixin, Application):
             return  # Only an explicit New Game may replace an unreadable stored save.
         # A merge in progress saves as its finished result, not as two
         # buildings stacked on one tile.
-        self.buildings.finish_pending_merges()
+        self.session.buildings.finish_pending_merges()
         board = self._capture_save()
         stored = self.saves.save(board)
         self._autosave.saved(board)
@@ -1262,7 +1128,7 @@ class Game(GameEventsMixin, Application):
             self._autosave.request(pygame.time.get_ticks())
 
     def _autosave_if_due(self) -> None:
-        busy = self.buildings.is_busy()
+        busy = self.session.buildings.is_busy()
         if self._autosave.is_due(pygame.time.get_ticks(), busy, self._has_changes):
             self.save_game()
 
@@ -1271,7 +1137,7 @@ class Game(GameEventsMixin, Application):
         return (
             self.panel_manager.current_panel == "game"
             and not self.saves.save_is_invalid
-            and not self.buildings.is_busy()
+            and not self.session.buildings.is_busy()
             and self._capture_save() != self._autosave.last_saved
         )
 
@@ -1319,7 +1185,7 @@ class Game(GameEventsMixin, Application):
         """Re-texts what panels.yaml cannot: the toolbar hover texts and the
         labels the game sets from code (percent values included; the other labels follow their key). The cash
         amount and an open info panel's prices change their number format too."""
-        self.odometer.snap(format_money(self.player.money))
+        self.odometer.snap(format_money(self.session.player.money))
         self.info_panel.relocalize()
         self.update_button_texts()
         self.settings_screens.relocalize()

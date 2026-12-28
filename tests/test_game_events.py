@@ -1,17 +1,16 @@
-"""GameEventsMixin and the SettingsScreens handlers -- FakeGame subclasses the
-mixin directly (same approach as chokepoint's test_game_events.py) so intra-mixin
-calls (_activate, used by nearly every handler) resolve normally. Methods the
-handlers expect from Game/Application are stubbed and logged
-to `self.calls` so a test can assert what got invoked without constructing a real
-Game() (which needs the full YAML panel/asset stack for no benefit)."""
+"""The GameEvents and SettingsScreens handlers, over a FakeGame host: the methods
+they call on Game/Application are stubbed and logged to `self.calls`, so a test can
+assert what got invoked without constructing a real Game() (which needs the full
+YAML panel/asset stack for no benefit)."""
 
 from types import SimpleNamespace
 
 import pygame
 import pytest
 
-from app.game_events import GameEventsMixin
+from app.game_events import GameEvents
 from app.settings_screens import SettingsScreens
+from gameplay.session import GameSession
 from ui.ui_scale import DEFAULT_UI_SCALE
 
 
@@ -186,6 +185,16 @@ class FakeBuildings:
         self._game.calls.append(("remove", building))
 
 
+class FakeSession:
+    """The real selling rule over a fake board and purse."""
+
+    sell = GameSession.sell
+
+    def __init__(self, game):
+        self.buildings = FakeBuildings(game)
+        self.player = SimpleNamespace(earn=lambda a: game.calls.append(("earn", a)))
+
+
 class RecordingSettingsScreens(SettingsScreens):
     """The real handlers, with the setters and labels they call only logged."""
 
@@ -220,7 +229,7 @@ class RecordingSettingsScreens(SettingsScreens):
         self.game.calls.append(("set_sfx_label", v))
 
 
-class FakeGame(GameEventsMixin):
+class FakeGame:
     def __init__(self):
         self.panel_manager = make_panels()
         self.mouse = SimpleNamespace(position=(0, 0))
@@ -243,15 +252,15 @@ class FakeGame(GameEventsMixin):
         self.old_sfx_volume = 0.5
         self.tile_selector = FakeTileSelector()
         self.info_panel = FakeInfoPanel()
-        self.buildings = FakeBuildings(self)
-        self.player = SimpleNamespace(earn=lambda a: self.calls.append(("earn", a)))
+        self.session = FakeSession(self)
+        self.events = GameEvents(self)
         self.calls: list = []
         self.autosaves = 0
         self.skip_intro = False
         self.version_label = SimpleNamespace(enabled=True)
         self.default_music_volume = self.default_sfx_volume = 0.5
         self.settings_screens = RecordingSettingsScreens(
-            self, self._clicked, self._activate
+            self, self.events.clicked, self.events.activate
         )
 
     def show_gain(self, building, amount):
@@ -302,7 +311,7 @@ def test_activate_true_on_click_plays_the_click_sound():
     game = FakeGame()
     button = FakeButton(clicked=True)
 
-    assert game._activate(button, click_up()) is True
+    assert game.events.activate(button, click_up()) is True
     assert game.audio.played == [game.click_sound_path]
 
 
@@ -313,7 +322,7 @@ def test_menu_play_button_calls_play():
     game = FakeGame()
     game.panel_manager["menu"]["play_button"].clicked = True
 
-    game.handle_menu_events(click_up())
+    game.events.handle_menu_events(click_up())
 
     assert "play" in game.calls
 
@@ -326,7 +335,7 @@ def test_menu_navigation_buttons():
     ):
         game = FakeGame()
         game.panel_manager["menu"][button_name].clicked = True
-        game.handle_menu_events(click_up())
+        game.events.handle_menu_events(click_up())
         assert ("open_panel", dest) in game.calls
 
 
@@ -336,17 +345,17 @@ def test_menu_navigation_buttons():
 def test_play_panel_buttons():
     game = FakeGame()
     game.panel_manager["play"]["new_game_button"].clicked = True
-    game.handle_play_events(click_up())
+    game.events.handle_play_events(click_up())
     assert "new_game" in game.calls
 
     game2 = FakeGame()
     game2.panel_manager["play"]["continue_button"].clicked = True
-    game2.handle_play_events(click_up())
+    game2.events.handle_play_events(click_up())
     assert ("open_panel", "game") in game2.calls
 
     game3 = FakeGame()
     game3.panel_manager["play"]["play_back_button"].clicked = True
-    game3.handle_play_events(click_up())
+    game3.events.handle_play_events(click_up())
     assert ("open_panel", "menu") in game3.calls
 
 
@@ -540,7 +549,7 @@ def test_credits_back_button():
     game = FakeGame()
     game.panel_manager["credits"]["credits_back_button"].clicked = True
 
-    game.handle_credits_events(click_up())
+    game.events.handle_credits_events(click_up())
 
     assert ("open_panel", "menu") in game.calls
 
@@ -552,7 +561,7 @@ def test_game_events_updates_selection_while_the_selector_is_active():
     game = FakeGame()
     game.tile_selector.is_active = True
 
-    game.handle_game_events(pygame.event.Event(pygame.MOUSEMOTION, pos=(0, 0)))
+    game.events.handle_game_events(pygame.event.Event(pygame.MOUSEMOTION, pos=(0, 0)))
 
     assert game.tile_selector.update_calls == 1
 
@@ -565,7 +574,7 @@ def test_game_events_info_panel_open_sell_button_sells_the_building():
     )
     game.panel_manager["game"]["sell_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert ("remove", game.info_panel.building) in game.calls
     assert ("earn", 42) in game.calls
@@ -583,7 +592,7 @@ def test_game_events_info_panel_open_close_button_just_closes_it():
     game.panel_manager["game"]["info_panel"].active = True
     game.panel_manager["game"]["close_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.close_calls == 1
     assert not any(c[0] == "remove" for c in game.calls if isinstance(c, tuple))
@@ -596,7 +605,7 @@ def test_game_events_info_panel_open_ignores_expand_build_and_hotkeys():
         "expand_button"
     ].clicked = True  # should be ignored -- info panel owns input
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert "expand" not in game.calls
 
@@ -605,13 +614,13 @@ def test_game_events_selection_mode_button_toggles_tile_selector():
     game = FakeGame()
     game.panel_manager["game"]["selection_mode_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.tile_selector.is_active is True
     assert game.panel_manager["game"]["selection_mode_button"].base_state == "on"
 
     game.panel_manager["game"]["selection_mode_button"].clicked = True
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.tile_selector.is_active is False
     assert game.panel_manager["game"]["selection_mode_button"].base_state == "off"
@@ -623,7 +632,7 @@ def test_game_events_clicking_a_selected_building_opens_the_info_panel():
     building = SimpleNamespace(name="tower")
     game.tile_selector._selected_building = building
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is building
     assert game.info_panel.opened is True
@@ -633,17 +642,17 @@ def test_game_events_clicking_a_selected_building_opens_the_info_panel():
 def test_game_events_expand_build_and_next_age_buttons():
     game = FakeGame()
     game.panel_manager["game"]["expand_button"].clicked = True
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
     assert "expand" in game.calls
 
     game2 = FakeGame()
     game2.panel_manager["game"]["build_button"].clicked = True
-    game2.handle_game_events(click_up())
+    game2.events.handle_game_events(click_up())
     assert "create_building" in game2.calls
 
     game3 = FakeGame()
     game3.panel_manager["game"]["next_age_button"].clicked = True
-    game3.handle_game_events(click_up())
+    game3.events.handle_game_events(click_up())
     assert "next_age" in game3.calls
 
 
@@ -661,7 +670,7 @@ def test_game_events_keyboard_shortcuts():
     ]
     for key, expected in cases:
         game = FakeGame()
-        game.handle_game_events(pygame.event.Event(pygame.KEYUP, key=key))
+        game.events.handle_game_events(pygame.event.Event(pygame.KEYUP, key=key))
         assert expected in game.calls
 
 
@@ -677,7 +686,7 @@ def test_game_events_hover_update_runs_even_while_the_info_panel_is_open():
     game.tile_selector.is_active = True
     game.panel_manager["game"]["info_panel"].active = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.tile_selector.update_calls == 1
     assert game.info_panel.opened is False  # no tile pick behind the panel
@@ -687,7 +696,7 @@ def test_game_events_hover_update_uses_the_state_before_the_toggle():
     game = FakeGame()
     game.panel_manager["game"]["selection_mode_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.tile_selector.is_active is True
     assert game.tile_selector.update_calls == 0
@@ -703,7 +712,7 @@ def test_game_events_info_panel_sell_wins_over_close():
     panel["sell_button"].clicked = True
     panel["close_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.calls == [
         ("remove", game.info_panel.building),
@@ -728,9 +737,9 @@ def test_game_events_info_panel_open_ignores_everything_else():
     ):
         panel[name].clicked = True
 
-    game.handle_game_events(click_up())
-    game.handle_game_events(key_up(pygame.K_SPACE))
-    game.handle_game_events(key_up(pygame.K_RIGHT))
+    game.events.handle_game_events(click_up())
+    game.events.handle_game_events(key_up(pygame.K_SPACE))
+    game.events.handle_game_events(key_up(pygame.K_RIGHT))
 
     assert game.calls == []
     assert game.tile_selector.is_active is False
@@ -744,7 +753,7 @@ def test_game_events_toggling_selection_on_picks_a_tile_in_the_same_click():
     game.tile_selector._selected_building = building
     game.panel_manager["game"]["selection_mode_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is building
     assert game.info_panel.opened is True
@@ -758,7 +767,7 @@ def test_game_events_toggling_selection_off_does_not_pick_a_tile():
     game.tile_selector._selected_building = SimpleNamespace(name="tower")
     game.panel_manager["game"]["selection_mode_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.tile_selector.is_active is False
     assert game.info_panel.opened is False
@@ -768,14 +777,14 @@ def test_game_events_tile_pick_needs_a_mouse_up_and_a_building():
     game = FakeGame()
     game.tile_selector.is_active = True
     game.tile_selector._selected_building = SimpleNamespace(name="tower")
-    game.handle_game_events(
+    game.events.handle_game_events(
         pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(0, 0))
     )
     assert game.info_panel.opened is False
 
     game2 = FakeGame()
     game2.tile_selector.is_active = True
-    game2.handle_game_events(click_up())
+    game2.events.handle_game_events(click_up())
     assert game2.info_panel.opened is False
     assert game2.audio.played == []
 
@@ -786,7 +795,7 @@ def test_game_events_tile_pick_does_not_block_toolbar_or_keys():
     game.tile_selector._selected_building = SimpleNamespace(name="tower")
     game.panel_manager["game"]["build_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.opened is True
     assert game.calls == ["create_building"]
@@ -798,14 +807,14 @@ def test_game_events_toolbar_checks_expand_then_build_then_next_age():
     panel["expand_button"].clicked = True
     panel["build_button"].clicked = True
     panel["next_age_button"].clicked = True
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
     assert game.calls == ["expand"]
 
     game2 = FakeGame()
     panel2 = game2.panel_manager["game"]
     panel2["build_button"].clicked = True
     panel2["next_age_button"].clicked = True
-    game2.handle_game_events(click_up())
+    game2.events.handle_game_events(click_up())
     assert game2.calls == ["create_building"]
 
 
@@ -813,7 +822,7 @@ def test_game_events_toolbar_buttons_play_no_click_sound_themselves():
     game = FakeGame()
     game.panel_manager["game"]["expand_button"].clicked = True
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.audio.played == []
 
@@ -822,7 +831,7 @@ def test_game_events_toolbar_click_and_key_both_apply():
     game = FakeGame()
     game.panel_manager["game"]["expand_button"].clicked = True
 
-    game.handle_game_events(key_up(pygame.K_LEFT))
+    game.events.handle_game_events(key_up(pygame.K_LEFT))
 
     assert game.calls == ["expand", ("move_buildings", "left")]
 
@@ -831,7 +840,7 @@ def test_game_events_space_on_focused_selection_button_toggles_and_builds():
     game = FakeGame()
     game.panel_manager["game"]["selection_mode_button"].focused = True
 
-    game.handle_game_events(key_up(pygame.K_SPACE))
+    game.events.handle_game_events(key_up(pygame.K_SPACE))
 
     assert game.tile_selector.is_active is True
     assert game.calls == ["create_building"]
@@ -840,7 +849,7 @@ def test_game_events_space_on_focused_selection_button_toggles_and_builds():
 def test_game_events_keys_only_act_on_key_up():
     game = FakeGame()
     for key in (pygame.K_SPACE, pygame.K_RIGHT, pygame.K_w):
-        game.handle_game_events(pygame.event.Event(pygame.KEYDOWN, key=key))
+        game.events.handle_game_events(pygame.event.Event(pygame.KEYDOWN, key=key))
 
     assert game.calls == []
 
@@ -848,7 +857,7 @@ def test_game_events_keys_only_act_on_key_up():
 def test_game_events_other_keys_do_nothing():
     game = FakeGame()
     for key in (pygame.K_q, pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_e):
-        game.handle_game_events(key_up(key))
+        game.events.handle_game_events(key_up(key))
 
     assert game.calls == []
     assert game.audio.played == []
@@ -1058,14 +1067,14 @@ def test_clicking_another_building_switches_the_open_panel_to_it():
     game = _open_panel_game(normal)
     game.tile_selector._selected_building = booster
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is booster  # normal -> booster
     assert game.info_panel.opened is True
     assert game.audio.played == [str(game.click_sound_path)]
 
     game.tile_selector._selected_building = normal
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is normal  # booster -> normal
 
@@ -1075,11 +1084,11 @@ def test_the_sell_button_sells_the_building_the_panel_was_switched_to():
     second = SimpleNamespace(sell_price=77, rect=pygame.Rect(5, 6, 7, 8))
     game = _open_panel_game(first)
     game.tile_selector._selected_building = second
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     game.tile_selector._selected_building = None
     game.panel_manager["game"]["sell_button"].clicked = True
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert ("remove", second) in game.calls
     assert ("earn", 77) in game.calls
@@ -1091,7 +1100,7 @@ def test_a_click_on_an_empty_tile_keeps_the_panel_as_it_is():
     game = _open_panel_game(shown)
     game.tile_selector._selected_building = None  # the tile under the mouse is empty
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is shown
     assert game.info_panel.opened is True
@@ -1107,7 +1116,7 @@ def test_a_click_on_the_panel_never_reaches_a_building_behind_it():
     game.mouse.position = (100, 100)  # on the panel
     game.tile_selector._selected_building = behind
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is shown
     assert game.audio.played == []
@@ -1119,7 +1128,7 @@ def test_an_open_panel_ignores_building_clicks_outside_selection_mode():
     game.tile_selector.is_active = False
     game.tile_selector._selected_building = SimpleNamespace(name="other")
 
-    game.handle_game_events(click_up())
+    game.events.handle_game_events(click_up())
 
     assert game.info_panel.building is shown
 
@@ -1129,7 +1138,7 @@ def test_only_a_mouse_up_switches_the_panel():
     game = _open_panel_game(shown)
     game.tile_selector._selected_building = SimpleNamespace(name="other")
 
-    game.handle_game_events(key_up(pygame.K_RIGHT))
+    game.events.handle_game_events(key_up(pygame.K_RIGHT))
 
     assert game.info_panel.building is shown
 
@@ -1141,8 +1150,10 @@ def test_an_inactive_button_is_never_clicked_or_activated():
     button.focused = True
     button.active = False
 
-    game.handle_play_events(click_up())
-    game.handle_play_events(pygame.event.Event(pygame.KEYUP, key=pygame.K_RETURN))
+    game.events.handle_play_events(click_up())
+    game.events.handle_play_events(
+        pygame.event.Event(pygame.KEYUP, key=pygame.K_RETURN)
+    )
 
     assert ("open_panel", "game") not in game.calls
     assert game.audio.played == []

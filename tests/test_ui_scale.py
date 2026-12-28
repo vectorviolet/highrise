@@ -151,23 +151,23 @@ def test_the_hud_bar_hugs_the_bottom_edge_and_the_world_is_not_scaled(scale):
 
 def test_a_scale_change_leaves_the_world_alone():
     game = started_game()
-    game.add_building(1, 0, 0)
-    game.add_building(2, 1, 1)
-    game.set_age(1)
+    game.session.add_building(1, 0, 0)
+    game.session.add_building(2, 1, 1)
+    game.session.buildings.set_age(1)
     game.tile_selector.is_active = True
-    before = list(game.buildings)
+    before = list(game.session.buildings)
     timers = [[c.fire_at for c in b._scheduled] for b in before]
-    money = game.player.money
+    money = game.session.player.money
 
     for scale in (80, 125, 100):
         game.settings_screens.set_ui_scale(scale)
 
-    assert all(a is b for a, b in zip(game.buildings, before)) and len(
-        game.buildings
+    assert all(a is b for a, b in zip(game.session.buildings, before)) and len(
+        game.session.buildings
     ) == len(before)
-    assert [[c.fire_at for c in b._scheduled] for b in game.buildings] == timers
-    assert game.buildings.age_number == 1
-    assert game.player.money == money
+    assert [[c.fire_at for c in b._scheduled] for b in game.session.buildings] == timers
+    assert game.session.buildings.age_number == 1
+    assert game.session.player.money == money
     assert game.tile_selector.is_active
     assert game.panel_manager["game"]["selection_mode_button"]._base_state == "on"
 
