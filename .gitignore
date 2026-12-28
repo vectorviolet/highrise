@@ -178,3 +178,6 @@ cython_debug/
 
 # Windows installer build output
 /installer-out/
+
+# The old-save fixtures are real databases.
+!tests/fixtures/saves/*.db

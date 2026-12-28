@@ -26,13 +26,13 @@ def test_frozen_game_stores_in_the_user_data_folder(monkeypatch, tmp_path, quiet
     game = Game()
     expected = user_data_dir("highrise") / "databases"
     assert expected.parts[-3:] == ("VectorViolet", "highrise", "databases")
-    assert game.database.directory == expected
+    assert game.saves.database.directory == expected
     assert tmp_path in expected.parents  # never the real user folder in tests
-    game.init_database()
+    game.saves.load_settings()
     assert (expected / "database.db").exists()
 
 
 def test_source_game_keeps_the_default_folder(monkeypatch, tmp_path, quiet_game):
     monkeypatch.delattr(sys, "_MEIPASS", raising=False)
     game = Game()  # conftest's saves_in_tmp moved Database's default into tmp_path
-    assert game.database.directory == tmp_path / "databases"
+    assert game.saves.database.directory == tmp_path / "databases"

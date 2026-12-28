@@ -47,8 +47,7 @@ def boot_game() -> None:
     # Mirrors Game.run() up to (not including) the blocking super().run()
     # loop and the splash screen / background music, which don't apply
     # headlessly.
-    game.init_database()
-    game._apply_settings(game.load_settings())
+    game._apply_settings(game.saves.load_settings())
     game.load_data()
     game.tile_selector.tilemap = game.tilemap
     game.add_objects()

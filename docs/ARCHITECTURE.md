@@ -10,7 +10,7 @@ agent-facing version of this tour.)
 
 ```
 __main__.py            Entry point: puts src/ and src/pygamine/ on sys.path, starts the session log, runs Game
-src/app/               Game (the top-level class), its event and save mixins, action sounds, the session log
+src/app/               Game (the top-level class), its event mixin, the save stores, action sounds, the session log
 src/domain/            Pure data (Player: money)
 src/gameplay/          Tilemap, tile selector, age tasks
 src/gameplay/buildings/  Building, the Buildings collection, boosters, sprites
@@ -34,15 +34,14 @@ other games that use it.
 ## Entry point and the Game class
 
 `__main__.py` starts the session log, creates `Game()` and calls `run()`. `Game` (`src/app/game.py`) extends
-`pygamine.Application` plus two mixins: `GameEventsMixin` (`game_events.py`: routing mouse and key
-events to the panels and the board) and `WebPersistenceMixin` (`web_persistence.py`: browser
-saves and settings, delegating to `GamePersistenceMixin` in `game_persistence.py` for desktop-only
-SQLite save, settings and loading). `Game` itself builds the panels, owns the buildings, tasks, audio and
-effects, and ties them together; the pieces below don't import it, they get callbacks.
+`pygamine.Application` plus one mixin, `GameEventsMixin` (`game_events.py`: routing mouse and key
+events to the panels and the board). `Game` itself builds the panels, owns the buildings, tasks, audio and
+effects, applies and builds the saved game, and ties them together; the pieces below don't import it,
+they get callbacks.
 
 The four Settings pages belong to `SettingsScreens` (`settings_screens.py`, `Game.settings_screens`):
-their clicks, setters, labels and the volumes Cancel goes back to. `Game` keeps the values and saves
-them; what the screens use of it is the `SettingsHost` protocol in the same file.
+their clicks, setters, labels and the volumes Cancel goes back to. `Game` keeps the values and the
+store they are saved in; what the screens use of it is the `SettingsHost` protocol in the same file.
 
 The session log is pygamine's `logs` (`app/session_log.py`, called by both entry points before the
 window opens). `__main__.py` runs `main` through `logs.run_guarded`, so a crash is logged and shows one
@@ -105,8 +104,14 @@ The info panel (`src/ui/info_panel.py`) shows the selected building at the windo
 Saves are a SQLite database (`database.db`, through pygamine's `Database`) with four
 tables: `game` (age, map size, money, volumes), `tasks`, `buildings` (level, position, door side,
 booster flag, held-back income) and `settings` (language, skip intro, UI scale, master volume). The
-tables are created on first run and older ones are migrated. All of it is in
-`GamePersistenceMixin`; leaving the board for the menu saves, and saving first finishes pending
+tables are created on first run and older ones are migrated (the added columns are the
+`MIGRATIONS` list in `app/sqlite_saves.py`).
+
+`Game.saves` is one of two stores with one interface, the `Saves` protocol in `app/saves.py`:
+`SqliteSaves`, or `BrowserSaves` in the browser. A store reads and writes a `SaveData` and the
+settings, and never touches `Game`: `Game.load_data` applies a `SaveData` to its objects (with the
+checks on each building) and `Game.save_game` builds one. See
+[ADR 0006](decisions/0006-save-stores.md). Leaving the board for the menu saves, and saving first finishes pending
 merges. [ADR 0002](decisions/0002-settings-table.md) explains the separate settings table. The file is in `databases/` next to the project when run from source and in the per-user data folder (`%APPDATA%\VectorViolet\highrise\databases` on Windows) in the packaged build ([ADR 0003](decisions/0003-saves-in-the-user-data-folder.md)).
 
 ## Audio
@@ -125,14 +130,14 @@ operations (fullscreen, opening a tab) are pygamine's `pygamine.web`, including 
 intro controls, F11 and the window mode row ask the browser for fullscreen (pygamine does it, and
 shows the mode label) and Exit opens a Thanks for playing page on Exit.
 
-`WebPersistenceMixin` delegates to the existing SQLite mixin on desktop and uses
-Highrise-specific JSON stores in localStorage, through the engine's public `SaveStore`,
-in the browser. A restore reads the save once and holds every value to a valid one
-before the board changes (the building loop is shared with desktop); a save that cannot
+In the browser `BrowserSaves` keeps Highrise-specific JSON stores in localStorage, through the
+engine's public `SaveStore`. A restore reads the save once and holds every value to a valid one
+before the board changes (the checks on a building are shared with desktop); a save that cannot
 be read stays stored until an explicit New Game. The board saves on ESC, shortly
 after each build, sell, move, merge, NEXT AGE or expand, and every 10 s while it is
-open if money or the board changed, since a closed tab gives the game no QUIT. One
-browser notice says when nothing survives a reload (blocked storage, or a refused write). SQLite is never imported on the browser
+open if money or the board changed, since a closed tab gives the game no QUIT (`app/autosave.py`). One
+browser notice says when nothing survives a reload (blocked storage, or a refused write;
+`app/storage_notices.py`). SQLite is never imported on the browser
 path. The browser presents 60 frames a second, so the motion steps (buildings, clouds)
 run at the desktop rate inside the frame (a desktop update steps the buildings twice, and
 the browser matches that). See [ADR 0004](decisions/0004-web-build.md).
