@@ -1,8 +1,7 @@
 """Saving and loading on desktop: `Game.load_data` / `save_game` / `delete_data` over
 `SqliteSaves` on a real pygamine.Database in pytest's tmp_path, so round-trips run real SQL
-rather than a mocked connection. FakeGame is a Game with only what saving uses; its
-add_building() is stubbed to build a real Building through Buildings.create (the production
-creation path) on the real Tilemap loading constructs."""
+rather than a mocked connection. FakeGame is a Game with only what saving uses; its session
+is a real GameSession that also logs the buildings it adds."""
 
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -20,7 +19,8 @@ from gameplay.buildings.door_side import DOOR_SIDES, default_door_side
 from ui.ui_scale import DEFAULT_UI_SCALE
 from gameplay.buildings.boosters import BoosterConfig
 from gameplay.buildings.building import AGES, Building, Buildings
-from gameplay.tasks import AgeTasks, TasksConfig
+from gameplay.session import GameSession
+from gameplay.tasks import TasksConfig
 from pygamine import Database
 
 
@@ -49,6 +49,32 @@ class FakeAudio:
         self._sfx = value
 
 
+class RecordingSession(GameSession):
+    """The real session, logging every building it adds into `calls`."""
+
+    def __init__(self, calls: list, max_size: int) -> None:
+        super().__init__(
+            Buildings(boosters=BoosterConfig.load(AGES)),
+            TasksConfig.load(AGES, 11, 49),
+            max_size=max_size,
+            max_building_level=11,
+        )
+        self.calls = calls
+
+    def add_building(
+        self, level, row, column, door_side=None, *, booster=False, income_fraction=0.0
+    ):
+        self.calls.append(("add_building", level, row, column))
+        return super().add_building(
+            level,
+            row,
+            column,
+            door_side,
+            booster=booster,
+            income_fraction=income_fraction,
+        )
+
+
 class FakeGame(Game):
     def __init__(
         self,
@@ -71,35 +97,15 @@ class FakeGame(Game):
         self.starting_money = starting_money
         self.default_music_volume = default_music
         self.default_sfx_volume = default_sfx
-        self.max_size = max_size
-        self.player = SimpleNamespace(money=0)
         self.audio = FakeAudio(default_music, default_sfx)
-        self.max_building_level = 11
-        self.tilemap = None
-        self.tile_selector = SimpleNamespace(tilemap=None)
-        self.buildings = Buildings(boosters=BoosterConfig.load(AGES))
-        self.tasks = AgeTasks(TasksConfig.load(AGES, 11, 49), self.buildings, AGES)
         self.calls: list = []
+        self.session = RecordingSession(self.calls, max_size)
+        self.tile_selector = SimpleNamespace(tilemap=None)
 
     def save_audio(self) -> None:
         audio = self.audio
         self.saves.save_audio_settings(
             audio.master_volume(), audio.music_volume(), audio.sfx_volume()
-        )
-
-    def add_building(
-        self, level, row, column, door_side=None, *, booster=False, income_fraction=0.0
-    ) -> None:
-        self.calls.append(("add_building", level, row, column))
-        tile = self.tilemap[row - 1][column - 1]
-        self.buildings.append(
-            self.buildings.create(
-                level,
-                tile,
-                door_side=door_side,
-                booster=booster,
-                income_fraction=income_fraction,
-            )
         )
 
 
@@ -160,27 +166,27 @@ def test_later_loads_keep_the_existing_row(tmp_path, assets):
 def test_the_task_state_round_trips_through_a_save(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     game.load_data()
-    game.tasks.restore({1}, False)
+    game.session.tasks.restore({1}, False)
     game.save_game()
 
     other = FakeGame(tmp_path, assets)
     other.load_data()
 
-    assert other.tasks.done == {1}
-    assert not other.tasks.boost_unlocked
+    assert other.session.tasks.done == {1}
+    assert not other.session.tasks.boost_unlocked
 
 
 def test_an_unlocked_boost_is_saved(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     game.load_data()
-    game.tasks.restore({0, 1}, True)
+    game.session.tasks.restore({0, 1}, True)
     game.save_game()
 
     other = FakeGame(tmp_path, assets)
     other.load_data()
 
-    assert other.tasks.boost_unlocked
-    assert other.tasks.done == {0, 1}
+    assert other.session.tasks.boost_unlocked
+    assert other.session.tasks.done == {0, 1}
 
 
 def _old_game_table(game, age_number) -> None:
@@ -202,8 +208,8 @@ def test_a_save_from_before_age_tasks_starts_fresh_with_boost_locked_in_age_one(
 
     game.load_data()
 
-    assert game.tasks.done == frozenset()
-    assert not game.tasks.boost_unlocked
+    assert game.session.tasks.done == frozenset()
+    assert not game.session.tasks.boost_unlocked
 
 
 def test_a_save_from_before_age_tasks_past_the_first_age_has_boost_unlocked(
@@ -214,8 +220,8 @@ def test_a_save_from_before_age_tasks_past_the_first_age_has_boost_unlocked(
 
     game.load_data()
 
-    assert game.tasks.boost_unlocked
-    assert game.tasks.done == frozenset()
+    assert game.session.tasks.boost_unlocked
+    assert game.session.tasks.done == frozenset()
 
 
 def test_damaged_saved_task_numbers_are_dropped(tmp_path, assets):
@@ -225,20 +231,20 @@ def test_damaged_saved_task_numbers_are_dropped(tmp_path, assets):
 
     game.load_data()
 
-    assert game.tasks.done == {0}
+    assert game.session.tasks.done == {0}
 
 
 def test_delete_data_resets_the_tasks(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     game.load_data()
-    game.tasks.restore({0, 1}, True)
+    game.session.tasks.restore({0, 1}, True)
     game.save_game()
 
     game.delete_data()
     game.load_data()
 
-    assert game.tasks.done == frozenset()
-    assert not game.tasks.boost_unlocked
+    assert game.session.tasks.done == frozenset()
+    assert not game.session.tasks.boost_unlocked
 
 
 # ── load_data (top-level orchestrator) ──────────────────────────────────────
@@ -249,29 +255,29 @@ def test_load_data_bootstraps_a_brand_new_database_end_to_end(tmp_path, assets):
 
     game.load_data()
 
-    assert game.player.money == 250
-    assert game.tilemap is not None
-    assert (game.tilemap.row_count, game.tilemap.column_count) == (2, 2)
-    assert game.buildings == []
+    assert game.session.player.money == 250
+    assert game.session.tilemap is not None
+    assert (game.session.tilemap.row_count, game.session.tilemap.column_count) == (2, 2)
+    assert game.session.buildings == []
 
 
 def test_load_data_restores_a_previously_saved_game(tmp_path, assets):
     seed = FakeGame(tmp_path, assets, starting_money=250)
     seed.load_data()
-    seed.player.money = 999
-    seed.buildings.age_number = 2
-    seed.buildings.append(
-        Building(3, 2, seed.tilemap[0][0], door_side="left", on_payout=None)
+    seed.session.player.money = 999
+    seed.session.buildings.age_number = 2
+    seed.session.buildings.append(
+        Building(3, 2, seed.session.tilemap[0][0], door_side="left", on_payout=None)
     )
     seed.save_game()
 
     game = FakeGame(tmp_path, assets, starting_money=250)
     game.load_data()
 
-    assert game.player.money == 999
-    assert game.buildings.age_number == 2
-    assert len(game.buildings) == 1
-    assert game.buildings[0].level == 3
+    assert game.session.player.money == 999
+    assert game.session.buildings.age_number == 2
+    assert len(game.session.buildings) == 1
+    assert game.session.buildings[0].level == 3
 
 
 def test_a_save_stores_the_age_number_and_loads_the_matching_new_age_name(
@@ -283,18 +289,20 @@ def test_a_save_stores_the_age_number_and_loads_the_matching_new_age_name(
         folder = tmp_path / name
         seed = FakeGame(folder, assets)
         seed.load_data()
-        seed.buildings.age_number = number
-        seed.buildings.append(
-            Building(2, number, seed.tilemap[0][0], door_side="left", on_payout=None)
+        seed.session.buildings.age_number = number
+        seed.session.buildings.append(
+            Building(
+                2, number, seed.session.tilemap[0][0], door_side="left", on_payout=None
+            )
         )
         seed.save_game()
 
         game = FakeGame(folder, assets)
         game.load_data()
 
-        assert game.buildings.age_number == number
-        assert [b.age for b in game.buildings] == [name]
-        assert game.buildings[0].sprite is sprites.game_sprite(name, 2)
+        assert game.session.buildings.age_number == number
+        assert [b.age for b in game.session.buildings] == [name]
+        assert game.session.buildings[0].sprite is sprites.game_sprite(name, 2)
 
 
 # ── applying a save ─────────────────────────────────────────────────────────
@@ -308,14 +316,14 @@ def test_a_loaded_save_is_applied_to_the_game(tmp_path, assets):
         SaveData(3, 4, 250, (record,), frozenset(), True, Volumes(0.6, 0.2))
     )
 
-    assert game.player.money == 250
+    assert game.session.player.money == 250
     assert game.audio.music_volume() == 0.6
     assert game.audio.sfx_volume() == 0.2
-    assert game.tilemap is not None
-    assert (game.tilemap.row_count, game.tilemap.column_count) == (4, 4)
-    assert game.tile_selector.tilemap is game.tilemap
-    assert game.buildings.age_number == 3
-    assert game.tasks.boost_unlocked
+    assert game.session.tilemap is not None
+    assert (game.session.tilemap.row_count, game.session.tilemap.column_count) == (4, 4)
+    assert game.tile_selector.tilemap is game.session.tilemap
+    assert game.session.buildings.age_number == 3
+    assert game.session.tasks.boost_unlocked
     assert game._capture_save().buildings == (record,)
 
 
@@ -330,7 +338,7 @@ def test_load_buildings_restores_valid_rows_within_the_grid(tmp_path, assets):
 
     game.load_data()
 
-    assert len(game.buildings) == 2
+    assert len(game.session.buildings) == 2
     assert ("add_building", 2, 1, 1) in game.calls
     assert ("add_building", 1, 3, 3) in game.calls
 
@@ -344,7 +352,7 @@ def test_load_buildings_deletes_out_of_bounds_rows_instead_of_restoring_them(
 
     game.load_data()
 
-    assert game.buildings == []
+    assert game.session.buildings == []
     assert game.calls == []
     remaining = game.saves.database.execute_safely("SELECT * FROM buildings", True)
     assert remaining == []  # the bad row was deleted, not silently kept
@@ -353,13 +361,13 @@ def test_load_buildings_deletes_out_of_bounds_rows_instead_of_restoring_them(
 def test_load_buildings_clears_any_existing_in_memory_buildings_first(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     use_board(game)
-    game.buildings.append(
-        Building(1, 0, game.tilemap[0][0], door_side="left", on_payout=None)
+    game.session.buildings.append(
+        Building(1, 0, game.session.tilemap[0][0], door_side="left", on_payout=None)
     )  # stale in-memory state
 
     game.load_data()
 
-    assert game.buildings == []  # no rows in the db -> cleared, not left stale
+    assert game.session.buildings == []  # no rows in the db -> cleared, not left stale
 
 
 # ── save / delete ────────────────────────────────────────────────────────────
@@ -382,10 +390,10 @@ def test_save_audio_settings_persists_current_volumes(tmp_path, assets):
 def test_save_game_persists_state_and_buildings(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     use_board(game)
-    game.player.money = 900
-    game.buildings.age_number = 2
-    game.buildings.append(
-        Building(3, 2, game.tilemap[1][1], door_side="left", on_payout=None)
+    game.session.player.money = 900
+    game.session.buildings.age_number = 2
+    game.session.buildings.append(
+        Building(3, 2, game.session.tilemap[1][1], door_side="left", on_payout=None)
     )
 
     game.save_game()
@@ -403,10 +411,10 @@ def test_save_game_persists_state_and_buildings(tmp_path, assets):
 def test_save_mid_merge_saves_the_finished_merge(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     use_board(game)
-    game.add_building(1, 1, 1)
-    game.add_building(1, 1, 2)
-    game.buildings.move("left", game.tilemap, 10)
-    assert game.buildings.is_busy()
+    game.session.add_building(1, 1, 1)
+    game.session.add_building(1, 1, 2)
+    game.session.buildings.move("left", game.session.tilemap, 10)
+    assert game.session.buildings.is_busy()
 
     game.save_game()
 
@@ -414,20 +422,20 @@ def test_save_mid_merge_saves_the_finished_merge(tmp_path, assets):
         "SELECT level, row, column FROM buildings", True
     )
     assert building_rows == [(2, 1, 1)]
-    assert [b.level for b in game.buildings] == [2]
+    assert [b.level for b in game.session.buildings] == [2]
 
 
 def test_save_game_replaces_rather_than_accumulates_building_rows(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     use_board(game)
-    game.buildings.append(
-        Building(1, 0, game.tilemap[0][0], door_side="left", on_payout=None)
+    game.session.buildings.append(
+        Building(1, 0, game.session.tilemap[0][0], door_side="left", on_payout=None)
     )
     game.save_game()
 
-    game.buildings.clear()
-    game.buildings.append(
-        Building(2, 0, game.tilemap[2][2], door_side="left", on_payout=None)
+    game.session.buildings.clear()
+    game.session.buildings.append(
+        Building(2, 0, game.session.tilemap[2][2], door_side="left", on_payout=None)
     )
     game.save_game()
 
@@ -440,8 +448,8 @@ def test_save_game_replaces_rather_than_accumulates_building_rows(tmp_path, asse
 def test_delete_data_resets_the_game_row_and_clears_buildings(tmp_path, assets):
     game = FakeGame(tmp_path, assets, starting_money=500)
     use_board(game)
-    game.buildings.append(
-        Building(1, 0, game.tilemap[0][0], door_side="left", on_payout=None)
+    game.session.buildings.append(
+        Building(1, 0, game.session.tilemap[0][0], door_side="left", on_payout=None)
     )
     game.save_game()
 
@@ -502,7 +510,7 @@ def test_a_save_from_before_the_settings_existed_loads_with_defaults(tmp_path, a
 
     old.load_data()
 
-    assert old.player.money == 321
+    assert old.session.player.money == 321
     assert old.saves.load_settings() == GameSettings("en", False, DEFAULT_UI_SCALE, 1.0)
 
 
@@ -605,17 +613,19 @@ def test_a_settings_table_from_before_the_master_volume_gets_the_column(
 def test_door_sides_are_saved_and_loaded(tmp_path, assets):
     seed = FakeGame(tmp_path, assets)
     seed.load_data()
-    tiles = seed.tilemap
-    seed.buildings.append(
+    tiles = seed.session.tilemap
+    seed.session.buildings.append(
         Building(2, 0, tiles[0][0], door_side="right", on_payout=None)
     )
-    seed.buildings.append(Building(1, 0, tiles[1][1], door_side="left", on_payout=None))
+    seed.session.buildings.append(
+        Building(1, 0, tiles[1][1], door_side="left", on_payout=None)
+    )
     seed.save_game()
 
     game = FakeGame(tmp_path, assets)
     game.load_data()
 
-    assert {(b.level, b.door_side) for b in game.buildings} == {
+    assert {(b.level, b.door_side) for b in game.session.buildings} == {
         (2, "right"),
         (1, "left"),
     }
@@ -645,7 +655,8 @@ def test_a_save_from_before_door_sides_is_migrated_with_a_fixed_default(
         "income_fraction",
     ]
     sides = {
-        (b.tile.row_number, b.tile.column_number): b.door_side for b in game.buildings
+        (b.tile.row_number, b.tile.column_number): b.door_side
+        for b in game.session.buildings
     }
     assert sides == {(1, 1): default_door_side(1, 1), (1, 2): default_door_side(1, 2)}
     assert set(sides.values()) == set(DOOR_SIDES)
@@ -654,7 +665,8 @@ def test_a_save_from_before_door_sides_is_migrated_with_a_fixed_default(
     again = FakeGame(tmp_path, assets)
     again.load_data()
     assert {
-        (b.tile.row_number, b.tile.column_number): b.door_side for b in again.buildings
+        (b.tile.row_number, b.tile.column_number): b.door_side
+        for b in again.session.buildings
     } == sides
 
 
@@ -667,7 +679,7 @@ def test_an_unknown_saved_door_side_falls_back_to_the_default(tmp_path, assets):
 
     game.load_data()
 
-    assert game.buildings[0].door_side == default_door_side(2, 2)
+    assert game.session.buildings[0].door_side == default_door_side(2, 2)
 
 
 def test_a_saved_level_outside_the_recipes_is_held_to_the_valid_range(
@@ -683,7 +695,8 @@ def test_a_saved_level_outside_the_recipes_is_held_to_the_valid_range(
         game.load_data()
 
     levels = {
-        (b.tile.row_number, b.tile.column_number): b.level for b in game.buildings
+        (b.tile.row_number, b.tile.column_number): b.level
+        for b in game.session.buildings
     }
     assert levels == {(1, 1): 1, (1, 2): 11, (1, 3): 5}
     assert len(caplog.records) == 2  # the two bad rows, not the valid one
@@ -695,17 +708,22 @@ def test_a_saved_level_outside_the_recipes_is_held_to_the_valid_range(
 def test_boosters_are_saved_and_loaded(tmp_path, assets):
     seed = FakeGame(tmp_path, assets)
     seed.load_data()
-    tiles = seed.tilemap
-    seed.buildings.append(seed.buildings.create(3, tiles[0][0], booster=True))
-    seed.buildings.append(seed.buildings.create(2, tiles[1][1]))
+    tiles = seed.session.tilemap
+    seed.session.buildings.append(
+        seed.session.buildings.create(3, tiles[0][0], booster=True)
+    )
+    seed.session.buildings.append(seed.session.buildings.create(2, tiles[1][1]))
     seed.save_game()
 
     game = FakeGame(tmp_path, assets)
     game.load_data()
 
-    assert {(b.level, b.is_booster) for b in game.buildings} == {(3, True), (2, False)}
-    booster = next(b for b in game.buildings if b.is_booster)
-    assert booster.booster_multiplier == game.buildings.boosters.multiplier(3)
+    assert {(b.level, b.is_booster) for b in game.session.buildings} == {
+        (3, True),
+        (2, False),
+    }
+    booster = next(b for b in game.session.buildings if b.is_booster)
+    assert booster.booster_multiplier == game.session.buildings.boosters.multiplier(3)
     assert booster.on_payout is None
 
 
@@ -723,14 +741,14 @@ def test_a_save_from_before_boosters_loads_with_no_boosters(tmp_path, assets):
 
     columns = game.saves.database.execute_safely("PRAGMA table_info(buildings)", True)
     assert "booster" in [c[1] for c in columns]
-    assert len(game.buildings) == 2
-    assert not any(b.is_booster for b in game.buildings)
+    assert len(game.session.buildings) == 2
+    assert not any(b.is_booster for b in game.session.buildings)
 
 
 def test_a_saved_booster_level_is_held_to_the_booster_maximum(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     game.saves.load_settings()
-    maximum = game.buildings.boosters.max_level
+    maximum = game.session.buildings.boosters.max_level
     game.saves.database.execute_safely(
         "INSERT INTO buildings(level, row, column, door_side, booster) VALUES (?, 1, 1, 'left', 1)",
         params=(maximum + 4,),
@@ -738,33 +756,37 @@ def test_a_saved_booster_level_is_held_to_the_booster_maximum(tmp_path, assets):
 
     game.load_data()
 
-    assert game.buildings[0].is_booster
-    assert game.buildings[0].level == maximum
+    assert game.session.buildings[0].is_booster
+    assert game.session.buildings[0].level == maximum
 
 
 def test_delete_data_removes_the_boosters_too(tmp_path, assets):
     game = FakeGame(tmp_path, assets)
     game.load_data()
-    game.buildings.append(game.buildings.create(1, game.tilemap[0][0], booster=True))
+    game.session.buildings.append(
+        game.session.buildings.create(1, game.session.tilemap[0][0], booster=True)
+    )
     game.save_game()
 
     game.delete_data()
     game.load_data()
 
-    assert len(game.buildings) == 0
+    assert len(game.session.buildings) == 0
 
 
 def test_the_held_back_income_fraction_is_saved_and_loaded(tmp_path, assets):
     seed = FakeGame(tmp_path, assets)
     seed.load_data()
-    building = seed.buildings.create(2, seed.tilemap[0][0], income_fraction=0.4)
-    seed.buildings.append(building)
+    building = seed.session.buildings.create(
+        2, seed.session.tilemap[0][0], income_fraction=0.4
+    )
+    seed.session.buildings.append(building)
     seed.save_game()
 
     game = FakeGame(tmp_path, assets)
     game.load_data()
 
-    assert game.buildings[0].income_fraction == pytest.approx(0.4)
+    assert game.session.buildings[0].income_fraction == pytest.approx(0.4)
 
 
 def test_a_save_from_before_income_fractions_loads_with_none(tmp_path, assets):
@@ -781,7 +803,7 @@ def test_a_save_from_before_income_fractions_loads_with_none(tmp_path, assets):
 
     columns = game.saves.database.execute_safely("PRAGMA table_info(buildings)", True)
     assert [c[1] for c in columns][-1] == "income_fraction"
-    assert game.buildings[0].income_fraction == 0
+    assert game.session.buildings[0].income_fraction == 0
 
 
 @pytest.mark.parametrize("bad", [-0.5, 1.0, 2.0, 1e9, float("inf")])
@@ -794,4 +816,4 @@ def test_a_damaged_income_fraction_is_dropped(tmp_path, assets, bad):
 
     game.load_data()
 
-    assert game.buildings[0].income_fraction == 0
+    assert game.session.buildings[0].income_fraction == 0

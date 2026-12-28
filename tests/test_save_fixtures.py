@@ -89,8 +89,12 @@ def install_database(version: str) -> Database:
 
 
 def assert_session(game: Game, expected: dict) -> None:
-    assert game.tilemap is not None
-    assert (game.buildings.age_number, game.tilemap.row_count, game.player.money) == (
+    assert game.session.tilemap is not None
+    assert (
+        game.session.buildings.age_number,
+        game.session.tilemap.row_count,
+        game.session.player.money,
+    ) == (
         expected["age"],
         expected["size"],
         expected["money"],
@@ -104,10 +108,10 @@ def assert_session(game: Game, expected: dict) -> None:
             b.is_booster,
             b.income_fraction,
         )
-        for b in game.buildings
+        for b in game.session.buildings
     } == expected["buildings"]
-    assert game.tasks.done == expected["done"]
-    assert game.tasks.boost_unlocked
+    assert game.session.tasks.done == expected["done"]
+    assert game.session.tasks.boost_unlocked
     assert game.has_save_data()
     assert_settings(game, expected)
 
@@ -192,7 +196,7 @@ def save_audio_with_the_button(game: Game) -> None:
 def test_what_was_changed_is_there_after_a_restart(version):
     install_database(version)
     game = boot()
-    game.player.money += 1
+    game.session.player.money += 1
     game.save_game()
     game.settings_screens.change_language("en")
     game.settings_screens.set_skip_intro(True)
@@ -220,10 +224,13 @@ def test_new_game_keeps_the_settings_of_an_old_save():
     game.new_game()
     fresh = boot()
 
-    assert (fresh.buildings.age_number, fresh.player.money) == (0, fresh.starting_money)
-    assert fresh.tilemap is not None and fresh.tilemap.row_count == 2
-    assert not fresh.buildings
-    assert not fresh.tasks.done and not fresh.tasks.boost_unlocked
+    assert (fresh.session.buildings.age_number, fresh.session.player.money) == (
+        0,
+        fresh.starting_money,
+    )
+    assert fresh.session.tilemap is not None and fresh.session.tilemap.row_count == 2
+    assert not fresh.session.buildings
+    assert not fresh.session.tasks.done and not fresh.session.tasks.boost_unlocked
     assert not fresh.has_save_data()
     assert_settings(fresh, EXPECTED["v1.2.0"])
 

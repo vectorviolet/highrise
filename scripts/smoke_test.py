@@ -49,7 +49,7 @@ def boot_game() -> None:
     # headlessly.
     game._apply_settings(game.saves.load_settings())
     game.load_data()
-    game.tile_selector.tilemap = game.tilemap
+    game.tile_selector.tilemap = game.session.tilemap
     game.add_objects()
     game._reset_session_ui()
     game.open_panel("menu")

@@ -76,7 +76,7 @@ class Studio:
         game.set_windowed()
         game._apply_settings(game.saves.load_settings())
         game.load_data()
-        game.tile_selector.tilemap = game.tilemap
+        game.tile_selector.tilemap = game.session.tilemap
         game.add_objects()
         game._reset_session_ui()
         game.mouse.update = lambda: None  # the real mouse has no say in a headless run
@@ -141,7 +141,7 @@ class Studio:
     def wait_idle(self, limit: int = 200, clip=None) -> None:
         """Frames until nothing slides and no merge is pending."""
         for _ in range(limit):
-            if not self.game.buildings.is_busy():
+            if not self.game.session.buildings.is_busy():
                 return
             self.step(1, clip)
         raise RuntimeError("the buildings never settled")
@@ -157,11 +157,14 @@ class Studio:
         """A fresh board `size` x `size` (grown by the game's own expand) of `age`."""
         game = self.game
         game.new_game()
-        game.player.money = 10**9  # expanding is paid for; the real amount is set below
-        while game.tilemap.row_count < size:
+        game.session.player.money = (
+            10**9
+        )  # expanding is paid for; the real amount is set below
+        while game.session.tilemap.row_count < size:
             game.expand()
-        game.set_age(age)
-        game.player.money = money
+        game.session.buildings.set_age(age)
+        game.update_button_texts()
+        game.session.player.money = money
         game.odometer.snap(f"{money:,}$")
         game.floating_texts.clear()
         game.sell_effect.clear()
@@ -171,7 +174,11 @@ class Studio:
     def place(
         self, level: int, row: int, col: int, door: str, booster: bool = False
     ) -> Building:
-        return self.game.add_building(level, row, col, door, booster=booster)
+        building = self.game.session.add_building(
+            level, row, col, door, booster=booster
+        )
+        self.game.update_button_texts()
+        return building
 
     def center_of(self, name: str) -> tuple[int, int]:
         return self.game.panel_manager["game"][name].rect.center
@@ -180,19 +187,19 @@ class Studio:
         """Selection mode on, the mouse over `building`, its info panel open."""
         game = self.game
         panel = game.panel_manager["game"]
-        game._toggle_selection_mode(panel["selection_mode_button"])
+        game.events._toggle_selection_mode(panel["selection_mode_button"])
         # The tile under the building: its sprite stands up from the tile's middle.
         self.mouse((building.rect.centerx, building.rect.bottom - 12))
         self.step(2)
         game.tile_selector.update_selection()
-        game._pick_tile()
+        game.events._pick_tile()
         self.step(SETTLE_FRAMES)
 
     def close_inspection(self) -> None:
         game = self.game
         game.info_panel.close()
         panel = game.panel_manager["game"]
-        game._toggle_selection_mode(panel["selection_mode_button"])
+        game.events._toggle_selection_mode(panel["selection_mode_button"])
         self.mouse(IDLE_MOUSE)
         self.step(2)
 
@@ -279,7 +286,7 @@ def mid_game(studio: Studio) -> Building:
     ):
         place(level, row, col, door)
     booster = place(2, 4, 3, L, booster=True)
-    studio.game.tasks.unlock_boost()
+    studio.game.session.tasks.unlock_boost()
     studio.game.update_button_texts()
     studio.step(4)
     return booster
@@ -295,7 +302,9 @@ def build_mode(studio: Studio) -> Image.Image:
 
 def inspection(studio: Studio) -> Image.Image:
     mid_game(studio)
-    target = next(b for b in studio.game.buildings if not b.is_booster and b.level == 5)
+    target = next(
+        b for b in studio.game.session.buildings if not b.is_booster and b.level == 5
+    )
     studio.inspect(target)
     return studio.shot()
 
@@ -310,14 +319,16 @@ def merge_in_progress(studio: Studio) -> Image.Image:
     studio.step(4)
     studio.game.move_buildings("left")
     studio.step(2)
-    assert studio.game.buildings.is_moving(), "the slide ended before the shot"
+    assert studio.game.session.buildings.is_moving(), "the slide ended before the shot"
     return studio.shot()
 
 
 def sell_option(studio: Studio) -> Image.Image:
     """A building's info panel (level, income, sell price) over a bigger board."""
     mid_game(studio)
-    target = next(b for b in studio.game.buildings if not b.is_booster and b.level == 3)
+    target = next(
+        b for b in studio.game.session.buildings if not b.is_booster and b.level == 3
+    )
     studio.inspect(target)
     return studio.shot()
 
@@ -418,7 +429,7 @@ def preview_gif(studio: Studio) -> list[Image.Image]:
     for direction in ("left", "down", "left"):
         studio.slide(direction, clip)
         studio.step(8, clip)
-    game.tasks.unlock_boost()
+    game.session.tasks.unlock_boost()
     game.update_button_texts()
     studio.move_mouse(studio.center_of("boost_button"), 8, clip)
     game.create_booster()

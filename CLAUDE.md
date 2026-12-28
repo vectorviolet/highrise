@@ -81,6 +81,14 @@ button is one. Use `button_text`, not `text`, for a new button's label.
 
 The CREDITS page (`credits` panel) scrolls its sections with pygamine's `scrolling_panel`; `Game.open_panel` restarts it each time (content enters from below). Its entries are written in `config/panels.yaml`: when an asset pack is added to `assets/SOURCES.yaml`, add it there too (`tests/test_sources.py` checks).
 
+### Game session
+
+The rules live in `gameplay/session.py`'s `GameSession` (`Game.session`), which owns the player,
+`buildings`, `tilemap` and `tasks` and plays no sound and knows no panel. A rule reports what
+happened (the building placed, the cost paid, or a `Refusal`) and `Game` gives the feedback; a new
+rule follows the same split (ADR 0007). The menu, play and board event handlers are `Game.events`
+(`app/game_events.py`'s `GameEvents`, whose use of `Game` is the `GameEventsHost` protocol).
+
 ### Buildings
 
 `Buildings` owns movement and replacement construction. Use `Buildings.create`
@@ -91,7 +99,7 @@ as a keyword-only argument (`None` for no income), so it can't be forgotten.
 asset/audio dependency. Merges are collected during movement checks and applied
 after iteration, then sorted back to front (`sort_by_depth`). Keep the existing next-frame merge after
 arrival. Board-changing actions (moves, build, sell, NEXT AGE) wait while
-`Buildings.is_busy()`; the one guard is in `GameEventsMixin.handle_game_events`.
+`Buildings.is_busy()`; the one guard is in `GameEvents.handle_game_events`.
 Saving finishes pending merges first. See ADR 0001.
 
 Building sprites are finished images (the cover-style art, issue #124): `assets/images/buildings/<age>/NN.png`
@@ -111,13 +119,13 @@ shows the board's sprite at one scale for every level (`sprites.panel_sprite`). 
 
 Boosters (issue #51) are `Building`s with a `booster_multiplier` (None for a normal building;
 `is_booster`), no payout callback and speed 0. They come from `Buildings.create(..., booster=True)`
-(`Game.create_booster`, the BOOST button, locked until `Game.tasks.boost_unlocked`, see Age tasks) and keep their kind through merges, age changes and saves. Their numbers (price per age,
+(`Game.create_booster`, the BOOST button, locked until `GameSession.tasks.boost_unlocked`, see Age tasks) and keep their kind through merges, age changes and saves. Their numbers (price per age,
 multiplier per level, shape per age) are `boosters` in `config/settings.yaml`, checked by
 `gameplay/buildings/boosters.py` (`BoosterConfig`; the shapes themselves are code, selected by
 name); their look is the `boosterN.png` sprites of each age (the sprite functions take `booster`), and
 `booster_levels` in `config/buildings.yaml` must match the multiplier count. The boost belongs to the tile: `Buildings.income_multiplier(building)` is 1 plus the
 bonuses (multiplier - 1) of every booster covering the building's tile, and
-`Game._on_building_payout` applies it (`Building.boosted_income` keeps the fractions a payout can't
+`GameSession.pay_out` applies it (`Building.boosted_income` keeps the fractions a payout can't
 pay; a merge adds both buildings' fractions and pays the whole dollar through `on_carried_income` (a building never holds 1$ or more), an age change keeps them, a save keeps them in
 `buildings.income_fraction`). `Buildings`
 needs its `BoosterConfig` passed in (`Game` builds it once, checking the multiplier count against the
@@ -136,19 +144,19 @@ Issue #52. `config/tasks.yaml` gives every age but the last 2 or 3 tasks (`build
 texts are `tasks.<type>` in the language files), the NEXT AGE cost factor (`next_age_cost_factor`: cost
 is (age number + 1) x factor). Targets are checked at load
 (`TasksConfig.load(ages, max_level, max_tiles)`: a target the game can't reach is a ValueError).
-`AgeTasks` (`Game.tasks`) reads the age from `Buildings.age_number` (no copy) and holds the done tasks
+`AgeTasks` (`GameSession.tasks`) reads the age from `Buildings.age_number` (no copy) and holds the done tasks
 (latched, keyed by age: a done task stays done), `boost_unlocked` (latched when the first age's tasks are
 done; any later age counts too) and the cost. `Game._update_tasks` runs every frame: `AgeTasks.update()`
 measures each task once and stores `values` (the checklist reads them), and a newly done task refreshes
-the button texts (BOOST and NEXT AGE show `game.locked` until their tasks are done). `Game.next_age`
-checks tasks and cash before paying. State is saved in the `tasks` table (`app/sqlite_saves.py`); an old save starts its tasks fresh and has BOOST unlocked past age 1. The checklist (`ui/task_list.py`) shows over the NEXT AGE button while the mouse is on it.
+the button texts (BOOST and NEXT AGE show `game.locked` until their tasks are done).
+`GameSession.next_age` checks tasks and cash before paying. State is saved in the `tasks` table (`app/sqlite_saves.py`); an old save starts its tasks fresh and has BOOST unlocked past age 1. The checklist (`ui/task_list.py`) shows over the NEXT AGE button while the mouse is on it.
 
 ### Cash display and floating money text
 
 The cash display is `money_panel` (plate), `money_icon` (coin) and `money_text` in `config/panels.yaml`,
 on the buttons' top and bottom line. `ui/cash_display.py` paints the plate and coin. Money changes show `ui/floating_text.py` texts, numbers in
 `floating_text` in `config/settings.yaml`: `Game._on_building_payout` and `show_gain` (payouts, sales) and
-`Game._spend` (build, upgrade, expand, NEXT AGE; always spend through it, not `Player.spend`). Amounts are
+`Game._show_spend` (the cost a `GameSession` rule reports: build, boost, expand, NEXT AGE). Amounts are
 written by `ui/money_format.py` (`money.amount` and `money.thousands` in the language files: "12,345$", Turkish
 "12.345$"), for the cash display, the prices and the texts alike. Every payout gets its own text.
 The cash amount is drawn by `ui/odometer.py` (rolling digits, `ui.cash_roll_ms`): `money_text` is hidden and
@@ -161,9 +169,9 @@ World texts are hidden while the info panel is open. A building's
 
 SQLite database `database.db`: in `databases/` (cwd-relative) when run from source, in `user_data_dir("highrise") / "databases"` (`%APPDATA%\VectorViolet\highrise\databases` on Windows) in the packaged build (pygamine's `packaged_data_dir("highrise", "databases")`, `Game._make_database`; ADR 0003). The installer (`packaging/highrise.iss`, built by the release workflow's `installer` job) keeps its `[Languages]` list equal to `config/lang/` (`tests/test_installer.py`). Tables `game`, `tasks`, `buildings`, `settings`: old tables are migrated, old building rows are plain buildings with no fraction. `settings` (language, skip intro, UI scale, master volume, version label): all but the master volume are saved the moment they change on the Game and Display settings pages, the master volume with the AUDIO page's SAVE; all are kept by New Game.
 
-**Saving (ADR 0006):** `Game.saves` is one of two stores with the same interface (`app/saves.py`'s `Saves` protocol), picked once: `SqliteSaves`, or `BrowserSaves` when `pygamine.web.is_web()` is true. A store only reads and writes a `SaveData` (and the settings); `Game.load_data` applies one to its objects and `Game.save_game` builds one. A desktop save is one transaction (`SqliteSaves._transaction`, also used by `reset` and the audio settings): a failed write is logged and raised, and leaves the previous save. Database columns added after a table's first version are listed in `sqlite_saves.MIGRATIONS`; `tests/fixtures/saves/` holds saves of released versions that must keep loading.
+**Saving (ADR 0006):** `Game.saves` is one of two stores with the same interface (`app/saves.py`'s `Saves` protocol), picked once: `SqliteSaves`, or `BrowserSaves` when `pygamine.web.is_web()` is true. A store only reads and writes a `SaveData` (and the settings); `Game.load_data` applies one (`GameSession.apply_save`, plus the volumes) and `Game.save_game` builds one (`GameSession.capture_save`). A desktop save is one transaction (`SqliteSaves._transaction`, also used by `reset` and the audio settings): a failed write is logged and raised, and leaves the previous save. Database columns added after a table's first version are listed in `sqlite_saves.MIGRATIONS`; `tests/fixtures/saves/` holds saves of released versions that must keep loading.
 
-**Browser build (issue #97, ADR 0004):** in the browser (pygbag, `sys.platform == "emscripten"`) `BrowserSaves` keeps progress and settings as JSON in localStorage through pygamine's public `SaveStore` (`highrise-save`, `highrise-settings`; no SQLite import and no `Database` on that path). Restoring reads the save once and holds every value to a valid one before the board changes (the checks on a building are shared with desktop, `Game._restore_building`). A stored save that can't be read is kept (and Continue hidden) until an explicit New Game. The board saves on ESC and also 2 s after a build, sell, move, merge, NEXT AGE or expand, and every 10 s while the game panel is open if money or the board changed (the payouts) (`Game.request_autosave`, `app/autosave.py`), because a closed tab raises no QUIT. One notice (`storage.unavailable`; an unreadable kept save says `storage.invalid_save` instead; shown one after the other, the worse first, after the engine's first-frame private-window notice, by `app/storage_notices.py`; a warning that still applies is shown again after a save attempt at most every `STORAGE_NOTICE_REPEAT_MS` (60 s), and hidden when it stops applying) tells the player, through pygamine's `app.notice` (bottom center, one slot shared with the F11 mode label, newest wins), when nothing survives a reload: `pygamine.web.storage_available()` probes localStorage once (blocked storage makes `SaveStore` fall back to memory, which looks like a working save), and `BrowserSaves.save` reads the save back to catch a refused write. The page is reached through pygamine's `pygamine.web` (fullscreen, opening the itch.io page; F11 and the DISPLAY page's window mode row ask the browser for fullscreen through the engine's `cycle_window_mode`, which also shows the mode label); the engine shows `notice.private_window` once per page load (keys `notice.private_window` and `window_mode.*` are in the language files). Tests fake the page with the `browser` fixture in `tests/conftest.py`. Exit opens the `thanks` panel instead of quitting.  `uv run python scripts/build_web.py` builds the bundle in `build/web/` (a `WebBuildConfig` for pygamine's shared web build: the loading page, staging, PyYAML and the itch.io limits check are pygamine's; only `web/main.py` and the config are Highrise's; `--stage-only` skips pygbag, `--check-limits` re-checks `build/web`). The browser renders `WEB_FPS` frames a second while the motion (buildings sliding, clouds) steps per update, so `Game._update_web_motion` adds the steps (`Game._motion_step`: the buildings twice and both cloud kinds, as a desktop update does) the elapsed time owes, at `window.web_motion_fps` (165, the browser's own rate; the desktop's frame cap is `window.fps`, 152, the rate the game really ran at under `Clock.tick(165)`, which pygamine's exact frame pacer would otherwise run 8.5% faster); `tests/test_web.py` counts them per second for each. Inactive (hidden) buttons are ignored where activation happens (`GameEventsMixin._clicked` / `_is_activated`), and a hidden Continue is left out of the play menu's keyboard controller (`Game._play_buttons`).
+**Browser build (issue #97, ADR 0004):** in the browser (pygbag, `sys.platform == "emscripten"`) `BrowserSaves` keeps progress and settings as JSON in localStorage through pygamine's public `SaveStore` (`highrise-save`, `highrise-settings`; no SQLite import and no `Database` on that path). Restoring reads the save once and holds every value to a valid one before the board changes (the checks on a building are shared with desktop, `GameSession._restore_building`). A stored save that can't be read is kept (and Continue hidden) until an explicit New Game. The board saves on ESC and also 2 s after a build, sell, move, merge, NEXT AGE or expand, and every 10 s while the game panel is open if money or the board changed (the payouts) (`Game.request_autosave`, `app/autosave.py`), because a closed tab raises no QUIT. One notice (`storage.unavailable`; an unreadable kept save says `storage.invalid_save` instead; shown one after the other, the worse first, after the engine's first-frame private-window notice, by `app/storage_notices.py`; a warning that still applies is shown again after a save attempt at most every `STORAGE_NOTICE_REPEAT_MS` (60 s), and hidden when it stops applying) tells the player, through pygamine's `app.notice` (bottom center, one slot shared with the F11 mode label, newest wins), when nothing survives a reload: `pygamine.web.storage_available()` probes localStorage once (blocked storage makes `SaveStore` fall back to memory, which looks like a working save), and `BrowserSaves.save` reads the save back to catch a refused write. The page is reached through pygamine's `pygamine.web` (fullscreen, opening the itch.io page; F11 and the DISPLAY page's window mode row ask the browser for fullscreen through the engine's `cycle_window_mode`, which also shows the mode label); the engine shows `notice.private_window` once per page load (keys `notice.private_window` and `window_mode.*` are in the language files). Tests fake the page with the `browser` fixture in `tests/conftest.py`. Exit opens the `thanks` panel instead of quitting.  `uv run python scripts/build_web.py` builds the bundle in `build/web/` (a `WebBuildConfig` for pygamine's shared web build: the loading page, staging, PyYAML and the itch.io limits check are pygamine's; only `web/main.py` and the config are Highrise's; `--stage-only` skips pygbag, `--check-limits` re-checks `build/web`). The browser renders `WEB_FPS` frames a second while the motion (buildings sliding, clouds) steps per update, so `Game._update_web_motion` adds the steps (`Game._motion_step`: the buildings twice and both cloud kinds, as a desktop update does) the elapsed time owes, at `window.web_motion_fps` (165, the browser's own rate; the desktop's frame cap is `window.fps`, 152, the rate the game really ran at under `Clock.tick(165)`, which pygamine's exact frame pacer would otherwise run 8.5% faster); `tests/test_web.py` counts them per second for each. Inactive (hidden) buttons are ignored where activation happens (`GameEvents.clicked` / `_is_activated`), and a hidden Continue is left out of the play menu's keyboard controller (`Game._play_buttons`).
 
 ### Version label
 
